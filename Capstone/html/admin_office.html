@@ -793,7 +793,7 @@
         </div>
     </div>
 
-    <!-- ASSET MODAL (Room items: tables, chairs, TVs, fans, etc.) -->
+    <!-- ASSET MODAL -->
     <div class="modal fade slide-up modal-admin" id="assetModal" tabindex="-1" aria-labelledby="assetModalT"
         aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
@@ -815,42 +815,102 @@
                     <form id="assetForm" novalidate>
                         <input type="hidden" id="assetId2">
 
-                        <div class="form-section" style="margin-top:0">Room details</div>
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-4">
-                                <label class="form-label" for="rmPresetSelect">Existing room <span
-                                        class="text-secondary">(optional)</span></label>
-                                <select class="form-select" id="rmPresetSelect" aria-label="Choose an existing room">
-                                    <option value="">-- New or custom room --</option>
-                                </select>
+                        <div data-room-only>
+                            <div class="form-section" style="margin-top:0">Room details</div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label" for="rmPresetSelect">Existing room <span
+                                            class="text-secondary">(optional)</span></label>
+                                    <select class="form-select" id="rmPresetSelect"
+                                        aria-label="Choose an existing room">
+                                        <option value="">-- New or custom room --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="rmBuilding">Building</label>
+                                    <input class="form-control" id="rmBuilding" name="building" list="buildingList"
+                                        placeholder="e.g. Main Building, Academic Bldg" required>
+                                    <datalist id="buildingList">
+                                        <option>Main Building</option>
+                                        <option>New Building</option>
+                                        <option>Cultural Building</option>
+                                    </datalist>
+                                    <div class="invalid-feedback">Enter the building.</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="rmName">Room</label>
+                                    <input class="form-control" id="rmName" name="room"
+                                        placeholder="e.g. Room 201, Computer Lab 1" required>
+                                    <div class="invalid-feedback">Enter the room name or number.</div>
+                                </div>
                             </div>
-                            <div class="col-md-4">
-                                <label class="form-label" for="rmBuilding">Building</label>
-                                <input class="form-control" id="rmBuilding" name="building" list="buildingList"
-                                    placeholder="e.g. Main Building, Academic Bldg" required>
-                                <datalist id="buildingList">
-                                    <option>Main Building</option>
-                                    <option>New Building</option>
-                                    <option>Cultural Building</option>
-                                </datalist>
-                                <div class="invalid-feedback">Enter the building.</div>
+
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2">
+                                <div class="form-section flex-grow-1 my-0">Room assets</div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="addRoomAssetRowBtn">
+                                    + Add another asset
+                                </button>
                             </div>
-                            <div class="col-md-4">
-                                <label class="form-label" for="rmName">Room</label>
-                                <input class="form-control" id="rmName" name="room"
-                                    placeholder="e.g. Room 201, Computer Lab 1" required>
-                                <div class="invalid-feedback">Enter the room name or number.</div>
-                            </div>
+
+                            <div id="roomAssetRows" class="d-flex flex-column gap-3"></div>
                         </div>
 
-                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2">
-                            <div class="form-section flex-grow-1 my-0">Room assets</div>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" id="addRoomAssetRowBtn">
-                                + Add another asset
-                            </button>
+                        <div class="d-none" data-supply-only>
+                            <div class="form-section" style="margin-top:0">Supply</div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-12">
+                                    <label class="form-label" for="nName">Supply name</label>
+                                    <input class="form-control" id="nName" name="name"
+                                        placeholder="e.g. Disinfectant spray, Floor wax">
+                                    <div class="invalid-feedback">Enter the supply name.</div>
+                                </div>
+                                <div class="col-sm-12">
+                                    <label class="form-label" for="nQrCodeSupply">QR / Barcode value <span
+                                            class="text-secondary">(optional)</span></label>
+                                    <input class="form-control" id="nQrCodeSupply" name="qrCodeSupply"
+                                        placeholder="e.g. scanned QR or barcode value">
+                                    <div class="form-text">Stored for QR/barcode matching while displaying the friendly
+                                        supply name.</div>
+                                </div>
+                            </div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="nCat">Category</label>
+                                    <select class="form-select" id="nCat" name="category">
+                                        <option>Cleaning supplies</option>
+                                        <option>Cleaning tools</option>
+                                        <option>Paper goods</option>
+                                        <option>Other</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="nLoc">Storage location</label>
+                                    <input class="form-control" id="nLoc" name="location"
+                                        placeholder="e.g. FAMO Storage">
+                                </div>
+                            </div>
+                            <div class="form-section">Stock</div>
+                            <div class="row g-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="nQty">Quantity</label>
+                                    <input class="form-control" type="number" min="0" step="1" id="nQty" name="qty">
+                                    <div class="invalid-feedback">Enter the quantity (0 or more).</div>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="nUnit">Unit</label>
+                                    <input class="form-control" id="nUnit" name="unit" list="unitList"
+                                        placeholder="e.g. pcs, bottles, packs">
+                                    <datalist id="unitList">
+                                        <option>pcs</option>
+                                        <option>bottles</option>
+                                        <option>packs</option>
+                                        <option>boxes</option>
+                                        <option>units</option>
+                                    </datalist>
+                                    <div class="invalid-feedback">Enter the unit.</div>
+                                </div>
+                            </div>
                         </div>
-
-                        <div id="roomAssetRows" class="d-flex flex-column gap-3"></div>
                     </form>
                 </div>
                 <div class="modal-footer">
@@ -862,7 +922,7 @@
         </div>
     </div>
 
-    <!-- INVENTORY MODAL (Office stock & borrowable items) -->
+    <!-- INVENTORY MODAL -->
     <div class="modal fade modal-admin" id="inventoryModal" tabindex="-1" aria-labelledby="invModalT"
         aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
@@ -888,6 +948,13 @@
                                 <input class="form-control" id="nName" name="name"
                                     placeholder="e.g. Office chair, Desk lamp" required>
                                 <div class="invalid-feedback">Enter the item name.</div>
+                            </div>
+                            <div class="col-sm-12"><label class="form-label" for="nQrCode">QR / Barcode value <span
+                                        class="text-secondary">(optional)</span></label>
+                                <input class="form-control" id="nQrCode" name="qrCode"
+                                    placeholder="e.g. 8886411982553 or scanned code">
+                                <div class="form-text">Stored for QR/barcode matching while displaying the friendly item
+                                    name.</div>
                             </div>
                         </div>
                         <div class="mb-1"><label class="form-label" for="nCat">Category</label>
