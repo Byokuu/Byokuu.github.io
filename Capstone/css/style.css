@@ -97,22 +97,23 @@ body {
 }
 
 .stat {
-    border-left: 5px solid var(--gold)
+    border-left: 0;
+    border-top: 3px solid var(--gold);
+}
+
+.stat.fixed {
+    border-top-color: #2e9e5b;
+}
+
+.stat.prog {
+    border-top-color: #3b82d6;
 }
 
 .stat .n {
     font-size: 2rem;
     font-weight: 700;
     color: var(--maroon);
-    line-height: 1
-}
-
-.stat.fixed {
-    border-left-color: #2e9e5b
-}
-
-.stat.prog {
-    border-left-color: #3b82d6
+    line-height: 1;
 }
 
 .table thead th {
@@ -907,19 +908,6 @@ h3,
     padding: .5rem .6rem
 }
 
-.stat {
-    border-left: 0;
-    border-top: 3px solid var(--gold)
-}
-
-.stat.fixed {
-    border-top-color: #2e9e5b
-}
-
-.stat.prog {
-    border-top-color: #3b82d6
-}
-
 #authGate {
     margin-top: 2rem
 }
@@ -1644,6 +1632,18 @@ h3,
     font-size: .95rem;
     text-decoration: none;
     text-align: left;
+}
+
+/* ===== Room Monitor view ===== */
+#roomMonitorPanel .ws-header {
+    align-items: flex-start;
+}
+
+#roomMonitorBackBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    font-weight: 600;
 }
 
 #assetRows .tid-link:hover {

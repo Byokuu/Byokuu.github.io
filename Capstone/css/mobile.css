@@ -4,6 +4,10 @@ body {
     padding-bottom: calc(88px + env(safe-area-inset-bottom));
 }
 
+body {
+    background: #f6f4f5;
+}
+
 .topbar .brand {
     font-size: 1.15rem;
 }
@@ -157,26 +161,21 @@ main.container {
 }
 
 /* Client cards (#rows, #htRows, #clDmgRows, and #clientDamageHistRows on index.html) */
-body[data-page="student"] #rows tr,
-body[data-page="student"] #htRows tr,
-body[data-page="student"] #clDmgRows tr {
+body[data-page="student"] :is(#rows, #htRows, #clDmgRows) tr {
     position: relative;
     gap: .3rem .5rem;
     padding: .8rem .9rem;
 }
 
-body[data-page="student"] #rows tr td:nth-child(1),
-body[data-page="student"] #htRows tr td:nth-child(1),
-body[data-page="student"] #clDmgRows tr td:nth-child(1) {
+body[data-page="student"] :is(#rows, #htRows, #clDmgRows) tr td:nth-child(1) {
     order: 1;
     flex: 1 1 auto;
     min-width: 0;
     padding-right: 6.5rem !important;
 }
 
-body[data-page="student"] #rows tr td:nth-child(4),
-body[data-page="student"] #htRows tr td:nth-child(3),
-body[data-page="student"] #clDmgRows tr td:nth-child(4) {
+body[data-page="student"] :is(#rows, #clDmgRows) tr td:nth-child(4),
+body[data-page="student"] #htRows tr td:nth-child(3) {
     position: static;
     order: 3;
     flex: 1 1 100%;
@@ -185,40 +184,33 @@ body[data-page="student"] #clDmgRows tr td:nth-child(4) {
     padding-top: .1rem !important;
 }
 
-body[data-page="student"] #rows tr td:nth-child(4) .badge-status,
-body[data-page="student"] #htRows tr td:nth-child(3) .badge-status,
-body[data-page="student"] #clDmgRows tr td:nth-child(4) .badge-status {
+body[data-page="student"] :is(#rows, #clDmgRows) tr td:nth-child(4) .badge-status,
+body[data-page="student"] #htRows tr td:nth-child(3) .badge-status {
     position: absolute;
     top: .8rem;
     right: .9rem;
 }
 
-body[data-page="student"] #rows tr td:nth-child(4)>div,
-body[data-page="student"] #htRows tr td:nth-child(3)>div,
-body[data-page="student"] #clDmgRows tr td:nth-child(4)>div {
+body[data-page="student"] :is(#rows, #clDmgRows) tr td:nth-child(4)>div,
+body[data-page="student"] #htRows tr td:nth-child(3)>div {
     text-align: left;
     margin-top: 0 !important;
     font-size: .82rem;
 }
 
-body[data-page="student"] #rows tr td:nth-child(2),
-body[data-page="student"] #htRows tr td:nth-child(2),
-body[data-page="student"] #clDmgRows tr td:nth-child(2) {
+body[data-page="student"] :is(#rows, #htRows, #clDmgRows) tr td:nth-child(2) {
     order: 2;
     flex: 1 1 100%;
     padding-top: .15rem !important;
 }
 
-body[data-page="student"] #rows tr td:nth-child(3),
-body[data-page="student"] #clDmgRows tr td:nth-child(3) {
+body[data-page="student"] :is(#rows, #clDmgRows) tr td:nth-child(3) {
     order: 4;
     font-size: .82rem;
 }
 
-body[data-page="student"] #rows tr td:nth-child(5),
-body[data-page="student"] #htRows tr td:nth-child(4),
-body[data-page="student"] #htRows tr td:nth-child(5),
-body[data-page="student"] #clDmgRows tr td:nth-child(5) {
+body[data-page="student"] :is(#rows, #clDmgRows) tr td:nth-child(5),
+body[data-page="student"] #htRows tr td:is(:nth-child(4), :nth-child(5)) {
     order: 5;
     font-size: .78rem;
     color: var(--mute);
@@ -476,6 +468,60 @@ body[data-page="student"] #clientDamageHistRows tr td:nth-child(5) {
     color: var(--mute);
 }
 
+/* Room Monitor item cards */
+#roomMonitorRows tr {
+    gap: .4rem .6rem;
+    padding: .9rem .95rem;
+}
+
+#roomMonitorRows tr td:nth-child(1) {
+    order: 1;
+    font-weight: 700;
+    font-size: .82rem;
+}
+
+#roomMonitorRows tr td:nth-child(3) {
+    order: 2;
+    margin-left: auto;
+    font-size: .78rem;
+    color: var(--mute);
+}
+
+#roomMonitorRows tr td:nth-child(2) {
+    order: 3;
+    flex: 1 1 100%;
+    font-size: 1.02rem;
+    padding-top: .1rem !important;
+}
+
+#roomMonitorRows tr td:nth-child(4) {
+    order: 4;
+    flex: 0 0 auto;
+    background: #f7e9ea;
+    color: var(--maroon) !important;
+    font-weight: 700 !important;
+    font-size: .85rem !important;
+    padding: .22rem .6rem !important;
+    border-radius: 999px;
+}
+
+#roomMonitorRows tr td:nth-child(5) {
+    order: 5;
+    flex: 1 1 100%;
+    font-size: .8rem;
+    color: var(--mute);
+}
+
+#roomMonitorRows tr td:nth-child(5)::before {
+    content: "Updated: ";
+    font-weight: 600;
+    color: var(--ink);
+}
+
+#roomMonitorRows tr td.text-end {
+    order: 10;
+}
+
 /* Cleaning cards (admin) */
 #cleanRows tr td:nth-child(1) {
     order: 1;
@@ -714,8 +760,7 @@ body[data-page="admin_office"] #aoDmgRows tr td.text-end {
     padding-bottom: env(safe-area-inset-bottom);
 }
 
-.modal-admin .modal-header,
-.modal-header {
+.modal-admin .modal-header {
     border-radius: 18px 18px 0 0;
 }
 
@@ -807,10 +852,6 @@ body[data-page="admin_office"] #aoDmgRows tr td.text-end {
 
 .brand-text {
     font-size: 1.1rem;
-}
-
-body {
-    background: #f6f4f5;
 }
 
 .topbar {
@@ -960,10 +1001,6 @@ textarea.form-control {
 .mh-icon {
     width: 38px;
     height: 38px;
-}
-
-.modal-header {
-    padding: 1rem 1.1rem
 }
 
 .modal-footer {

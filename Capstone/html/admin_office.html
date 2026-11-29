@@ -145,58 +145,118 @@
                 <div class="tab-content">
                     <!-- ASSETS TAB -->
                     <div class="tab-pane fade show active" id="tabAssets">
-                        <div class="ws-header">
-                            <div>
-                                <div class="ws-title-group">
-                                    <h2 class="ws-title">Room Assets</h2>
-                                    <span class="ws-role-pill">Admin Office</span>
+                        <!-- VIEW 1: ROOMS OVERVIEW -->
+                        <div id="roomOverviewPanel">
+                            <div class="ws-header">
+                                <div>
+                                    <div class="ws-title-group">
+                                        <h2 class="ws-title">Room Assets</h2>
+                                        <span class="ws-role-pill">Admin Office</span>
+                                    </div>
+                                    <p class="text-secondary small mb-0 mt-1">Track tables, chairs, TVs, fans, and
+                                        equipment
+                                        assigned to each room.</p>
                                 </div>
-                                <p class="text-secondary small mb-0 mt-1">Track tables, chairs, TVs, fans, and equipment
-                                    assigned to each room.</p>
+                                <div class="ws-actions">
+                                    <button class="btn btn-outline-secondary btn-sm px-3" type="button"
+                                        data-qr-scan="room_asset">Scan QR</button>
+                                    <button class="btn btn-gold btn-sm px-3" type="button" data-bs-toggle="modal"
+                                        data-bs-target="#assetModal">+ Add Asset</button>
+                                </div>
                             </div>
-                            <div class="ws-actions">
-                                <button class="btn btn-outline-secondary btn-sm px-3" type="button"
-                                    data-qr-scan="room_asset">Scan QR</button>
-                                <button class="btn btn-gold btn-sm px-3" type="button" data-bs-toggle="modal"
-                                    data-bs-target="#assetModal">+ Add Asset</button>
+
+                            <div class="ws-toolbar">
+                                <div class="seg" id="assetView" role="group" aria-label="Show room assets"
+                                    style="min-width:240px">
+                                    <button type="button" class="seg-btn active" data-av="active"
+                                        aria-pressed="true">Active
+                                        <span class="text-secondary" id="cntActive">0</span></button>
+                                    <button type="button" class="seg-btn" data-av="archived"
+                                        aria-pressed="false">Archived
+                                        <span class="text-secondary" id="cntArch">0</span></button>
+                                </div>
+                                <div
+                                    class="d-flex flex-wrap gap-2 align-items-center flex-grow-1 justify-content-md-end">
+                                    <input id="sSearch" class="form-control w-auto" style="min-width:240px"
+                                        type="search" placeholder="Search room asset, ID, or room..."
+                                        aria-label="Search room assets">
+                                    <select id="assetBuildingFilter" class="form-select w-auto" style="min-width:190px"
+                                        aria-label="Filter by building">
+                                        <option value="">All Buildings</option>
+                                        <option value="New Building">New Building</option>
+                                        <option value="Main Building">Main Building</option>
+                                        <option value="Cultural Building">Cultural Building</option>
+                                    </select>
+                                    <select id="assetCatFilter" class="form-select w-auto" style="min-width:180px"
+                                        aria-label="Filter by asset category">
+                                        <option value="">All Categories</option>
+                                        <option>Furniture</option>
+                                        <option>Equipment</option>
+                                        <option>Office Supplies</option>
+                                        <option>Other</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="ws-table-card">
+                                <div class="table-responsive">
+                                    <table class="table table-hover mb-0">
+                                        <thead id="assetHead"></thead>
+                                        <tbody id="assetRows"></tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="ws-toolbar">
-                            <div class="seg" id="assetView" role="group" aria-label="Show room assets"
-                                style="min-width:240px">
-                                <button type="button" class="seg-btn active" data-av="active" aria-pressed="true">Active
-                                    <span class="text-secondary" id="cntActive">0</span></button>
-                                <button type="button" class="seg-btn" data-av="archived" aria-pressed="false">Archived
-                                    <span class="text-secondary" id="cntArch">0</span></button>
+                        <!-- VIEW 2: NON-MODAL ROOM MONITOR -->
+                        <div id="roomMonitorPanel" class="d-none">
+                            <div class="ws-header">
+                                <div>
+                                    <div class="mb-2">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                            id="roomMonitorBackBtn">&larr; Back to Rooms</button>
+                                    </div>
+                                    <div class="ws-title-group">
+                                        <h2 class="ws-title" id="roomMonitorTitle">Room Assets</h2>
+                                        <span class="ws-role-pill">Room Monitor</span>
+                                    </div>
+                                    <p class="text-secondary small mb-0 mt-1" id="roomMonitorSub">Monitoring assets
+                                        assigned to this room.</p>
+                                </div>
+                                <div class="ws-actions">
+                                    <button class="btn btn-outline-secondary btn-sm px-3" type="button"
+                                        id="roomMonitorScanBtn" data-qr-scan="room_asset">Scan QR</button>
+                                    <button class="btn btn-gold btn-sm px-3" type="button" id="roomMonitorAddBtn">+ Add
+                                        Asset</button>
+                                    <button class="btn btn-maroon btn-sm px-3" type="button"
+                                        id="roomMonitorEditBtn">Edit room assets</button>
+                                    <button class="btn btn-outline-danger btn-sm px-3 d-none" type="button"
+                                        id="roomMonitorArchiveBtn">Archive room</button>
+                                </div>
                             </div>
-                            <div class="d-flex flex-wrap gap-2 align-items-center flex-grow-1 justify-content-md-end">
-                                <input id="sSearch" class="form-control w-auto" style="min-width:240px" type="search"
-                                    placeholder="Search room asset, ID, or room..." aria-label="Search room assets">
-                                <select id="assetBuildingFilter" class="form-select w-auto" style="min-width:190px"
-                                    aria-label="Filter by building">
-                                    <option value="">All Buildings</option>
-                                    <option value="New Building">New Building</option>
-                                    <option value="Main Building">Main Building</option>
-                                    <option value="Cultural Building">Cultural Building</option>
-                                </select>
-                                <select id="assetCatFilter" class="form-select w-auto" style="min-width:180px"
-                                    aria-label="Filter by asset category">
-                                    <option value="">All Categories</option>
-                                    <option>Furniture</option>
-                                    <option>Equipment</option>
-                                    <option>Office Supplies</option>
-                                    <option>Other</option>
-                                </select>
-                            </div>
-                        </div>
 
-                        <div class="ws-table-card">
-                            <div class="table-responsive">
-                                <table class="table table-hover mb-0">
-                                    <thead id="assetHead"></thead>
-                                    <tbody id="assetRows"></tbody>
-                                </table>
+                            <div class="ws-toolbar">
+                                <input id="rmMonitorSearch" class="form-control flex-grow-1" style="min-width:220px"
+                                    type="search" placeholder="Search asset name, ID no., or category in this room..."
+                                    aria-label="Search assets in room">
+                            </div>
+
+                            <div class="ws-table-card">
+                                <div class="table-responsive">
+                                    <table class="table table-hover mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>ID no.</th>
+                                                <th>Asset</th>
+                                                <th>Category</th>
+                                                <th>Quantity</th>
+                                                <th>Updated</th>
+                                                <th class="text-end">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="roomMonitorRows"></tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -802,51 +862,6 @@
         </div>
     </div>
 
-    <!-- ROOM ASSETS MONITOR MODAL -->
-    <div class="modal fade slide-up modal-admin" id="roomMonitorModal" tabindex="-1" aria-labelledby="roomMonitorModalT"
-        aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <span class="mh-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                            <circle cx="12" cy="12" r="3" />
-                        </svg></span>
-                    <div>
-                        <h2 class="h5 mb-0" id="roomMonitorModalT">Room assets</h2>
-                        <p class="small mb-0 opacity-75" id="roomMonitorSub">Monitoring assets assigned to this room.
-                        </p>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="table-responsive">
-                        <table class="table table-hover table-sm mb-0">
-                            <thead>
-                                <tr>
-                                    <th>ID no.</th>
-                                    <th>Asset</th>
-                                    <th>Category</th>
-                                    <th>Quantity</th>
-                                    <th>Updated</th>
-                                    <th class="text-end">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="roomMonitorRows"></tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="button" class="btn btn-outline-danger d-none" id="roomMonitorArchiveBtn">Archive
-                        room</button>
-                    <button type="button" class="btn btn-maroon" id="roomMonitorEditBtn">Edit room assets</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- INVENTORY MODAL (Office stock & borrowable items) -->
     <div class="modal fade modal-admin" id="inventoryModal" tabindex="-1" aria-labelledby="invModalT"
         aria-hidden="true">
@@ -1056,6 +1071,8 @@
                 </div>
                 <div class="modal-body">
                     <div id="qrReaderBox" class="rounded-3 overflow-hidden border mb-3" style="min-height:240px"></div>
+                    <div id="qrLiveStatus" class="alert alert-secondary py-2 px-3 small d-none mb-3" role="status">
+                    </div>
                     <div class="mb-2">
                         <label class="form-label small" for="qrFileInput">Or upload a QR image</label>
                         <input class="form-control form-control-sm" type="file" id="qrFileInput" accept="image/*">

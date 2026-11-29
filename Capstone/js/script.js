@@ -1313,43 +1313,59 @@ function initAdminExtras() {
 
     let monitoringRoomArch = false;
 
-    function refreshRoomMonitorIfOpen() {
-        const el = $("roomMonitorModal");
-        if (!monitoringRoomKey || !el || !el.classList.contains("show")) return;
-        const remaining = assetsInRoom(monitoringRoomKey, monitoringRoomArch);
-        if (!remaining.length) {
-            monitoringRoomKey = null;
-            modal(el).hide();
-            return;
-        }
-        openRoomMonitor(monitoringRoomKey, monitoringRoomArch, { alreadyOpen: true });
+    function closeRoomMonitorView() {
+        monitoringRoomKey = null;
+        monitoringRoomArch = false;
+        if ($("rmMonitorSearch")) $("rmMonitorSearch").value = "";
+        if ($("roomMonitorPanel")) $("roomMonitorPanel").classList.add("d-none");
+        if ($("roomOverviewPanel")) $("roomOverviewPanel").classList.remove("d-none");
     }
 
-    function openRoomMonitor(key, arch = false, { alreadyOpen = false } = {}) {
-        const list = assetsInRoom(key, arch).sort((x, y) => String(x.name || "").localeCompare(String(y.name || "")));
+    function refreshRoomMonitorIfOpen() {
+        const panel = $("roomMonitorPanel");
+        if (!monitoringRoomKey || !panel || panel.classList.contains("d-none")) return;
+        const remaining = assetsInRoom(monitoringRoomKey, monitoringRoomArch);
+        if (!remaining.length) {
+            closeRoomMonitorView();
+            return;
+        }
+        openRoomMonitor(monitoringRoomKey, monitoringRoomArch);
+    }
+
+    function openRoomMonitor(key, arch = false) {
+        const allInRoom = assetsInRoom(key, arch).sort((x, y) => String(x.name || "").localeCompare(String(y.name || "")));
         const tbody = $("roomMonitorRows");
-        const el = $("roomMonitorModal");
-        if (!list.length || !tbody || !el) return;
+        const panel = $("roomMonitorPanel");
+        const overview = $("roomOverviewPanel");
+        if (!allInRoom.length || !tbody || !panel) return;
 
         monitoringRoomKey = key;
         monitoringRoomArch = !!arch;
-        const sample = list[0];
+        const sample = allInRoom[0];
         const title = roomLabelOf(sample);
-        const totalQty = list.reduce((sum, x) => sum + (Number(x.qty) || 0), 0);
+        const totalQty = allInRoom.reduce((sum, x) => sum + (Number(x.qty) || 0), 0);
 
-        if ($("roomMonitorModalT")) $("roomMonitorModalT").textContent = title;
+        if ($("roomMonitorTitle")) $("roomMonitorTitle").textContent = title;
         if ($("roomMonitorSub")) {
-            $("roomMonitorSub").textContent = `${list.length} ${list.length === 1 ? "asset" : "assets"} · ${totalQty} total units`;
+            $("roomMonitorSub").textContent = `${allInRoom.length} ${allInRoom.length === 1 ? "asset" : "assets"} · ${totalQty} total units`;
         }
-        if ($("roomMonitorEditBtn")) {
-            $("roomMonitorEditBtn").classList.toggle("d-none", arch);
+        if ($("roomMonitorEditBtn")) $("roomMonitorEditBtn").classList.toggle("d-none", arch);
+        if ($("roomMonitorAddBtn")) $("roomMonitorAddBtn").classList.toggle("d-none", arch);
+        if ($("roomMonitorScanBtn")) {
+            $("roomMonitorScanBtn").classList.toggle("d-none", arch);
+            $("roomMonitorScanBtn").dataset.qrRoomKey = key;
         }
         if ($("roomMonitorArchiveBtn")) {
             $("roomMonitorArchiveBtn").classList.toggle("d-none", arch);
             $("roomMonitorArchiveBtn").dataset.rkey = key;
         }
 
-        tbody.innerHTML = list.map(a => {
+        const q = ($("rmMonitorSearch") ? $("rmMonitorSearch").value : "").trim().toLowerCase();
+        const filtered = allInRoom.filter(a =>
+            !q || (`${a.id || ""} ${a.tag || ""} ${a.name || ""} ${a.category || ""}`).toLowerCase().includes(q)
+        );
+
+        tbody.innerHTML = filtered.length ? filtered.map(a => {
             const qNum = Number(a.qty) || 0;
             const unitTxt = a.unit || "pcs";
             const actionCell = arch
@@ -1366,11 +1382,47 @@ function initAdminExtras() {
               <td class="small text-secondary">${fmt(arch ? (a.archivedAt || a.updatedAt) : a.updatedAt)}</td>
               <td class="text-end text-nowrap">${actionCell}</td>
             </tr>`;
-        }).join("");
+        }).join("")
+            : `<tr><td colspan="6" class="empty">No assets in this room match your search.</td></tr>`;
 
-        if (!alreadyOpen && !el.classList.contains("show")) {
-            modal(el).show();
-        }
+        if (overview) overview.classList.add("d-none");
+        panel.classList.remove("d-none");
+    }
+
+    window.getActiveMonitoredRoom = () => {
+        if (!monitoringRoomKey) return null;
+        const items = assetsInRoom(monitoringRoomKey, false);
+        if (!items.length) return null;
+        return {
+            key: monitoringRoomKey,
+            building: buildingOf(items[0]) || "",
+            room: (items[0].room || items[0].location || "").trim(),
+            label: roomLabelOf(items[0])
+        };
+    };
+
+    if ($("roomMonitorBackBtn")) {
+        $("roomMonitorBackBtn").addEventListener("click", closeRoomMonitorView);
+    }
+
+    if ($("rmMonitorSearch")) {
+        $("rmMonitorSearch").addEventListener("input", () => {
+            if (monitoringRoomKey) openRoomMonitor(monitoringRoomKey, monitoringRoomArch);
+        });
+    }
+
+    if ($("roomMonitorAddBtn")) {
+        $("roomMonitorAddBtn").addEventListener("click", () => {
+            const activeRoom = window.getActiveMonitoredRoom ? window.getActiveMonitoredRoom() : null;
+            editingRoomKey = null;
+            modal("#assetModal").show();
+            if (activeRoom) {
+                setTimeout(() => {
+                    if ($("rmBuilding")) $("rmBuilding").value = activeRoom.building;
+                    if ($("rmName")) $("rmName").value = activeRoom.room;
+                }, 0);
+            }
+        });
     }
 
     if ($("roomMonitorArchiveBtn")) {
@@ -1389,7 +1441,7 @@ function initAdminExtras() {
                     items.forEach(a => roomStore().patch(a.id, { archived: true, archivedAt: Date.now() }, "Moved to archive"));
                     toast(`${roomTitle} moved to archive`);
                     renderAll();
-                    refreshRoomMonitorIfOpen();
+                    closeRoomMonitorView();
                 }
             });
         });
@@ -1399,17 +1451,8 @@ function initAdminExtras() {
         $("roomMonitorEditBtn").addEventListener("click", () => {
             const rkey = monitoringRoomKey;
             if (!rkey) return;
-            const monEl = $("roomMonitorModal");
-            const openEditor = () => {
-                editingRoomKey = rkey;
-                modal("#assetModal").show();
-            };
-            if (monEl && monEl.classList.contains("show")) {
-                monEl.addEventListener("hidden.bs.modal", openEditor, { once: true });
-                modal(monEl).hide();
-            } else {
-                openEditor();
-            }
+            editingRoomKey = rkey;
+            modal("#assetModal").show();
         });
     }
 
@@ -2038,18 +2081,18 @@ function initAdminExtras() {
         $("chArchive").addEventListener("click", () => {
             const a = targetItemForDel(); if (!a) return;
             targetStoreForDel().patch(delId, { archived: true, archivedAt: Date.now() }, "Moved to archive");
-            modal("#delAssetModal").hide(); toast(`${a.name} moved to the archive`); renderAll();
+            modal("#delAssetModal").hide(); toast(`${a.name} moved to the archive`); renderAll(); refreshRoomMonitorIfOpen();
         });
     }
-    if ($("chPurge")) $("chPurge").addEventListener("click", () => showStep(true));
-    if ($("delBack")) $("delBack").addEventListener("click", () => showStep(false));
     if ($("delGo")) {
         $("delGo").addEventListener("click", () => {
             const a = targetItemForDel(); if (!a) return;
             targetStoreForDel().remove(delId, "Deleted permanently");
-            modal("#delAssetModal").hide(); toast(`${a.name} deleted permanently`); renderAll(); refreshTickets();
+            modal("#delAssetModal").hide(); toast(`${a.name} deleted permanently`); renderAll(); refreshTickets(); refreshRoomMonitorIfOpen();
         });
     }
+    if ($("chPurge")) $("chPurge").addEventListener("click", () => showStep(true));
+    if ($("delBack")) $("delBack").addEventListener("click", () => showStep(false));
 
     /* reports */
     function renderReports() {
@@ -2191,7 +2234,15 @@ function initAdminExtras() {
     }
 
     ["gSearch", "gKind"].forEach(id => { if ($(id)) $(id).addEventListener("input", renderHistory); });
-    const renderAll = () => { renderPersonnel(); renderCleanings(); renderAssets(); renderReports(); renderHistory(); };
+    const renderAll = () => {
+        renderPersonnel();
+        renderCleanings();
+        renderAssets();
+        renderReports();
+        renderHistory();
+        refreshRoomMonitorIfOpen();
+    };
+    window.addEventListener("storage", renderAll);
     ["cSearch", "cStatus", "cType"].forEach(id => { if ($(id)) $(id).addEventListener("input", renderCleanings); });
     ["sSearch", "invSearch"].forEach(id => { if ($(id)) $(id).addEventListener("input", renderAssets); });
     ["assetCatFilter", "assetBuildingFilter", "supplyCatFilter", "invCatFilter"].forEach(id => { if ($(id)) $(id).addEventListener("change", renderAssets); });
@@ -2625,21 +2676,172 @@ function initQRIntegration() {
 
     let activeQrCtx = null;
     let html5Qr = null;
+    let lastScanCode = "";
+    let lastScanAt = 0;
+    const SCAN_COOLDOWN_MS = 1500;
 
-    const resolveRecord = (kind, idOrTag) => {
-        const needle = String(idOrTag || "").trim().toLowerCase();
+    const getStoreForKind = kind => {
+        if (kind === "room_asset") return RoomAssets;
+        if (kind === "supply") return Supplies;
+        return Assets;
+    };
+
+    const defaultLocationForKind = kind => {
+        if (kind === "supply") return "FAMO Storage";
+        if (kind === "room_asset") return "Unassigned Room";
+        return "Admin Office";
+    };
+
+    const defaultPrefixForKind = kind => {
+        if (kind === "room_asset") return "RM";
+        if (kind === "supply") return "SP";
+        return "AST";
+    };
+
+    const nextTagForStore = (store, prefix) => {
+        const re = new RegExp(`^${prefix}-(\\d+)$`, "i");
+        let maxNum = 0;
+        store.all().forEach(a => {
+            const m = String(a.tag || "").trim().match(re);
+            if (!m) return;
+            const n = parseInt(m[1], 10);
+            if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+        });
+        return `${prefix}-${String(maxNum + 1).padStart(3, "0")}`;
+    };
+
+    const resolveRecordByName = (kind, itemName) => {
+        const needle = String(itemName || "").trim().toLowerCase();
         if (!needle) return null;
+        const nameMatch = x => !x.archived && String(x.name || "").trim().toLowerCase() === needle;
+
         if (kind === "room_asset") {
-            return RoomAssets.all().find(x =>
+            const activeRoom = typeof window.getActiveMonitoredRoom === "function"
+                ? window.getActiveMonitoredRoom()
+                : null;
+            const activeRooms = RoomAssets.all().filter(nameMatch);
+            if (activeRoom) {
+                const inCurrentRoom = activeRooms.find(x => roomLabelOf(x).toLowerCase() === activeRoom.key);
+                if (inCurrentRoom) return inCurrentRoom;
+            }
+            return activeRooms[0] || null;
+        }
+        if (kind === "supply") return Supplies.all().find(nameMatch) || null;
+        return Assets.all().find(nameMatch) || null;
+    };
+
+    const resolveRecord = (kind, idOrTagOrName) => {
+        const needle = String(idOrTagOrName || "").trim().toLowerCase();
+        if (!needle) return null;
+        const matchFn = x =>
+            !x.archived && (
                 String(x.id || "").toLowerCase() === needle ||
-                String(x.tag || "").toLowerCase() === needle
-            ) || null;
+                String(x.tag || "").toLowerCase() === needle ||
+                String(x.name || "").trim().toLowerCase() === needle
+            );
+
+        if (kind === "room_asset") {
+            const activeRoom = typeof window.getActiveMonitoredRoom === "function"
+                ? window.getActiveMonitoredRoom()
+                : null;
+            const activeRooms = RoomAssets.all().filter(x => !x.archived);
+            if (activeRoom) {
+                const inCurrentRoom = activeRooms.find(x =>
+                    roomLabelOf(x).toLowerCase() === activeRoom.key && matchFn(x)
+                );
+                if (inCurrentRoom) return inCurrentRoom;
+            }
+            return activeRooms.find(matchFn) || null;
         }
         const store = kind === "supply" ? Supplies : Assets;
-        return store.all().find(x =>
-            String(x.id || "").toLowerCase() === needle ||
-            String(x.tag || "").toLowerCase() === needle
-        ) || null;
+        return store.all().find(matchFn) || null;
+    };
+
+    const parseQrPayload = decodedText => {
+        const raw = String(decodedText || "").trim();
+        let kind = scanModalEl.dataset.expectedKind || (isSupplyPage() ? "supply" : "office_inv");
+        let code = raw;
+        let parsedName = raw;
+        let parsedCategory = "";
+        let parsedUnit = "";
+        let parsedBuilding = "";
+        let parsedRoom = "";
+        let parsedLocation = "";
+        let parsedQty = null;
+
+        try {
+            const obj = JSON.parse(raw);
+            if (obj && typeof obj === "object") {
+                if (obj.kind) kind = obj.kind;
+                parsedName = String(obj.name || obj.itemName || obj.title || obj.code || obj.tag || obj.id || "").trim();
+                code = String(obj.name || obj.itemName || obj.title || obj.id || obj.tag || obj.code || raw).trim();
+                parsedCategory = String(obj.category || "").trim();
+                parsedUnit = String(obj.unit || "").trim();
+                parsedBuilding = String(obj.building || "").trim();
+                parsedRoom = String(obj.room || "").trim();
+                parsedLocation = String(obj.location || "").trim();
+                if (obj.qty !== undefined && !Number.isNaN(Number(obj.qty))) {
+                    parsedQty = Number(obj.qty);
+                }
+            }
+        } catch {
+            parsedName = raw;
+            code = raw;
+        }
+
+        return {
+            raw,
+            kind,
+            code,
+            name: parsedName,
+            category: parsedCategory,
+            unit: parsedUnit,
+            building: parsedBuilding,
+            room: parsedRoom,
+            location: parsedLocation,
+            qty: parsedQty
+        };
+    };
+
+    const openTargetModalForItem = (kind, rec) => {
+        if (kind === "room_asset") {
+            if (typeof window.openRoomAssetEditor === "function" && rec.id) {
+                window.openRoomAssetEditor(roomLabelOf(rec).toLowerCase());
+            } else {
+                bootstrap.Modal.getOrCreateInstance("#assetModal").show();
+            }
+            return;
+        }
+
+        if (kind === "office_inv") {
+            if ($("invItemId")) $("invItemId").value = rec.id || "";
+            if ($("nName")) $("nName").value = rec.name || "";
+            if ($("nCat")) $("nCat").value = rec.category || "Other";
+            if ($("nQty")) $("nQty").value = rec.qty ?? 0;
+            if ($("nUnit")) $("nUnit").value = rec.unit || "pcs";
+            if ($("invModalT")) $("invModalT").textContent = rec.id ? "Edit item" : "Add item";
+            if ($("invSave")) $("invSave").textContent = rec.id ? "Save changes" : "Save item";
+            bootstrap.Modal.getOrCreateInstance("#inventoryModal").show();
+            return;
+        }
+
+        if ($("assetId2")) $("assetId2").value = rec.id || "";
+        if ($("nName")) $("nName").value = rec.name || "";
+        if ($("nCat")) $("nCat").value = rec.category || "Cleaning supplies";
+        if ($("nQty")) $("nQty").value = rec.qty ?? 0;
+        if ($("nUnit")) $("nUnit").value = rec.unit || "pcs";
+        if ($("nLoc")) $("nLoc").value = rec.location || "FAMO Storage";
+        if ($("assetModalT")) $("assetModalT").textContent = rec.id ? "Edit supply" : "Add supply";
+        if ($("assetSave")) $("assetSave").textContent = rec.id ? "Save changes" : "Save supply";
+        bootstrap.Modal.getOrCreateInstance("#assetModal").show();
+    };
+
+    const setLiveStatus = (msg, isError = false) => {
+        const box = $("qrLiveStatus");
+        if (!box) return;
+        box.textContent = msg;
+        box.classList.remove("d-none", "alert-secondary", "alert-success", "alert-danger");
+        box.classList.add(isError ? "alert-danger" : "alert-success");
     };
 
     const openItemQrModal = (kind, id) => {
@@ -2654,7 +2856,8 @@ function initQRIntegration() {
                 app: "campuscare",
                 kind,
                 id: rec.id,
-                tag: rec.tag || rec.id
+                tag: rec.tag || rec.id,
+                name: rec.name || ""
             });
             new QRCode(wrap, {
                 text: payload,
@@ -2668,7 +2871,7 @@ function initQRIntegration() {
         $("qrItemName").textContent = rec.name || "Unnamed Item";
         $("qrItemMeta").textContent = kind === "room_asset"
             ? `${roomLabelOf(rec)} • ${rec.category || "Asset"}`
-            : `${rec.location || (kind === "supply" ? "FAMO Storage" : "Admin Office")} • ${rec.category || "Item"}`;
+            : `${rec.location || defaultLocationForKind(kind)} • ${rec.category || "Item"}`;
         $("qrItemStock").textContent = `Quantity: ${Number(rec.qty) || 0} ${rec.unit || "pcs"}`;
 
         const canAdjustStock = kind === "office_inv" || kind === "supply";
@@ -2681,11 +2884,15 @@ function initQRIntegration() {
     const adjustStockBy = delta => {
         if (!activeQrCtx) return;
         const { kind, id } = activeQrCtx;
-        const store = kind === "supply" ? Supplies : Assets;
+        const store = getStoreForKind(kind);
         const rec = store.all().find(x => x.id === id);
         if (!rec) return;
         const nextQty = Math.max(0, (Number(rec.qty) || 0) + delta);
-        store.patch(id, { qty: nextQty }, `QR stock adjusted by ${delta > 0 ? "+" + delta : delta} (now ${nextQty} ${rec.unit || "pcs"})`);
+        store.patch(
+            id,
+            { qty: nextQty },
+            `QR stock adjusted by ${delta > 0 ? "+" + delta : delta} (now ${nextQty} ${rec.unit || "pcs"})`
+        );
         $("qrItemStock").textContent = `Quantity: ${nextQty} ${rec.unit || "pcs"}`;
         toast(`${rec.name}: ${nextQty} ${rec.unit || "pcs"}`);
         window.dispatchEvent(new Event("storage"));
@@ -2701,33 +2908,7 @@ function initQRIntegration() {
             const rec = resolveRecord(kind, id);
             if (!rec) return;
             bootstrap.Modal.getOrCreateInstance(itemModalEl).hide();
-
-            if (kind === "room_asset") {
-                if (typeof window.openRoomAssetEditor === "function") {
-                    window.openRoomAssetEditor(roomLabelOf(rec).toLowerCase());
-                } else {
-                    bootstrap.Modal.getOrCreateInstance("#assetModal").show();
-                }
-            } else if (kind === "office_inv") {
-                if ($("invItemId")) $("invItemId").value = rec.id;
-                if ($("nName")) $("nName").value = rec.name || "";
-                if ($("nCat")) $("nCat").value = rec.category || "Other";
-                if ($("nQty")) $("nQty").value = rec.qty ?? 0;
-                if ($("nUnit")) $("nUnit").value = rec.unit || "pcs";
-                if ($("invModalT")) $("invModalT").textContent = "Edit item";
-                if ($("invSave")) $("invSave").textContent = "Save changes";
-                bootstrap.Modal.getOrCreateInstance("#inventoryModal").show();
-            } else if (kind === "supply") {
-                if ($("assetId2")) $("assetId2").value = rec.id;
-                if ($("nName")) $("nName").value = rec.name || "";
-                if ($("nCat")) $("nCat").value = rec.category || "Cleaning supplies";
-                if ($("nQty")) $("nQty").value = rec.qty ?? 0;
-                if ($("nUnit")) $("nUnit").value = rec.unit || "pcs";
-                if ($("nLoc")) $("nLoc").value = rec.location || "FAMO Storage";
-                if ($("assetModalT")) $("assetModalT").textContent = "Edit supply";
-                if ($("assetSave")) $("assetSave").textContent = "Save changes";
-                bootstrap.Modal.getOrCreateInstance("#assetModal").show();
-            }
+            openTargetModalForItem(kind, rec);
         });
     }
 
@@ -2778,7 +2959,10 @@ function initQRIntegration() {
         if (scanTrigger) {
             const expectedKind = scanTrigger.dataset.qrScan || null;
             scanModalEl.dataset.expectedKind = expectedKind || "";
+            lastScanCode = "";
+            lastScanAt = 0;
             if ($("qrScanErr")) $("qrScanErr").classList.add("d-none");
+            if ($("qrLiveStatus")) $("qrLiveStatus").classList.add("d-none");
             bootstrap.Modal.getOrCreateInstance(scanModalEl).show();
         }
     });
@@ -2805,7 +2989,7 @@ function initQRIntegration() {
             if (editBtn && actionTd && !actionTd.querySelector("[data-qr-view]")) {
                 const btn = document.createElement("button");
                 btn.type = "button";
-                btn.className = "btn btn-sm btn-outline-dark";
+                btn.className = "btn btn-sm btn-outline-dark me-1";
                 btn.textContent = "QR";
                 btn.dataset.qrView = "1";
                 btn.dataset.qrKind = "office_inv";
@@ -2821,7 +3005,7 @@ function initQRIntegration() {
                 if (actBtn && actionTd && !actionTd.querySelector("[data-qr-view]")) {
                     const btn = document.createElement("button");
                     btn.type = "button";
-                    btn.className = "btn btn-sm btn-outline-dark";
+                    btn.className = "btn btn-sm btn-outline-dark me-1";
                     btn.textContent = "QR";
                     btn.dataset.qrView = "1";
                     btn.dataset.qrKind = "supply";
@@ -2836,33 +3020,107 @@ function initQRIntegration() {
     enhanceRowsWithQr();
 
     const handleDecodedText = decodedText => {
-        let kind = scanModalEl.dataset.expectedKind || (isSupplyPage() ? "supply" : "office_inv");
-        let code = decodedText.trim();
-        try {
-            const parsed = JSON.parse(decodedText);
-            if (parsed && parsed.app === "campuscare") {
-                if (parsed.kind) kind = parsed.kind;
-                code = parsed.id || parsed.tag || code;
-            }
-        } catch { /* plain text tag/ID fallback */ }
+        const now = Date.now();
+        const info = parseQrPayload(decodedText);
+        if (!info.name) return;
 
-        const rec = resolveRecord(kind, code)
-            || resolveRecord("room_asset", code)
-            || resolveRecord("office_inv", code)
-            || resolveRecord("supply", code);
-
-        if (!rec) {
-            if ($("qrScanErr")) {
-                $("qrScanErr").textContent = `No item found for code "${code}".`;
-                $("qrScanErr").classList.remove("d-none");
-            }
+        if (info.name === lastScanCode && (now - lastScanAt) < SCAN_COOLDOWN_MS) {
             return;
         }
+        lastScanCode = info.name;
+        lastScanAt = now;
 
-        const recId = String(rec.id || "");
-        const matchedKind = recId.startsWith("RM-") ? "room_asset" : (recId.startsWith("SP-") ? "supply" : "office_inv");
-        bootstrap.Modal.getOrCreateInstance(scanModalEl).hide();
-        openItemQrModal(matchedKind, rec.id);
+        if ($("qrScanErr")) $("qrScanErr").classList.add("d-none");
+
+        // Tab-driven target kind: room_asset (#tabAssets), office_inv (#tabInventory), supply (#tabSupplies)
+        const targetKind = scanModalEl.dataset.expectedKind || info.kind || (isSupplyPage() ? "supply" : "office_inv");
+        const matched = resolveRecordByName(targetKind, info.name);
+        const store = getStoreForKind(targetKind);
+        let savedRec = null;
+
+        if (matched) {
+            const currentQty = Number(matched.qty ?? 0);
+            const nextQty = (Number.isFinite(currentQty) ? currentQty : 0) + 1;
+
+            // Quantity-only update on existing records (keeps name, location, room, and tag untouched)
+            savedRec = store.patch(
+                matched.id,
+                { qty: nextQty },
+                `QR scanned (+1) — Quantity updated to ${nextQty} ${matched.unit || "pcs"}`
+            );
+        } else {
+            const newTag = nextTagForStore(store, defaultPrefixForKind(targetKind));
+            const newUnit = info.unit || "pcs";
+            const newQty = info.qty !== null && info.qty > 0 ? info.qty : 1;
+
+            let payload;
+            if (targetKind === "room_asset") {
+                const activeRoom = typeof window.getActiveMonitoredRoom === "function"
+                    ? window.getActiveMonitoredRoom()
+                    : null;
+                const building = activeRoom ? activeRoom.building : info.building;
+                const room = activeRoom ? activeRoom.room : (info.room || info.location);
+                const location = activeRoom
+                    ? activeRoom.label
+                    : (info.location || (building && room ? `${building} - ${room}` : (room || building || "Unassigned Room")));
+
+                payload = {
+                    name: info.name,
+                    tag: newTag,
+                    category: info.category || "Furniture",
+                    qty: newQty,
+                    unit: newUnit,
+                    building,
+                    room,
+                    location,
+                    condition: "Good"
+                };
+            } else if (targetKind === "supply") {
+                payload = {
+                    name: info.name,
+                    tag: newTag,
+                    category: info.category || "Cleaning supplies",
+                    qty: newQty,
+                    unit: newUnit,
+                    location: info.location || "FAMO Storage",
+                    condition: "Good"
+                };
+            } else {
+                payload = {
+                    name: info.name,
+                    tag: newTag,
+                    category: info.category || "Other",
+                    qty: newQty,
+                    unit: newUnit,
+                    location: info.location || "Admin Office",
+                    condition: "Good"
+                };
+            }
+
+            savedRec = store.add(
+                payload,
+                `Added via QR scan — Qty: ${newQty} ${newUnit} · Location: ${payload.location} · ID No.: ${newTag}`
+            );
+        }
+
+        window.dispatchEvent(new Event("storage"));
+
+        if (savedRec) {
+            const idNo = savedRec.tag || savedRec.id;
+            const loc = targetKind === "room_asset"
+                ? roomLabelOf(savedRec)
+                : (savedRec.location || defaultLocationForKind(targetKind));
+            const qty = Number(savedRec.qty) || 0;
+            const unit = savedRec.unit || "pcs";
+            const updatedStr = typeof fmt === "function"
+                ? fmt(savedRec.updatedAt || Date.now())
+                : new Date(savedRec.updatedAt || Date.now()).toLocaleString();
+
+            setLiveStatus(
+                `${matched ? "Updated" : "Added"} "${savedRec.name}" (${idNo}) → Qty: ${qty} ${unit} · Location: ${loc} · Updated: ${updatedStr}`
+            );
+            toast(`${matched ? "Updated" : "Added"} ${savedRec.name}: ${qty} ${unit}`);
+        }
     };
 
     const stopScanner = async () => {
@@ -2906,6 +3164,8 @@ function initQRIntegration() {
             const tempScanner = html5Qr || new Html5Qrcode("qrReaderBox");
             try {
                 const text = await tempScanner.scanFile(file, true);
+                lastScanCode = "";
+                lastScanAt = 0;
                 handleDecodedText(text);
             } catch {
                 if ($("qrScanErr")) {
