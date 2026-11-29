@@ -1725,10 +1725,6 @@ function initAdminExtras() {
               <input class="form-control rm-row-unit" list="unitList" placeholder="pcs" value="${esc(item.unit || "pcs")}" required>
               <div class="invalid-feedback">Enter unit.</div>
             </div>
-            <div class="col-12">
-              <label class="form-label">QR / Barcode value <span class="text-secondary">(optional)</span></label>
-              <input class="form-control rm-row-qr" placeholder="e.g. scanned QR or barcode value" value="${esc(item.qrCode || "")}">
-            </div>
           </div>`;
         return div;
     };
@@ -1851,13 +1847,11 @@ function initAdminExtras() {
         if ($("assetSave")) $("assetSave").textContent = a ? "Save changes" : `Save ${label}`;
         if (a) {
             if ($("nName")) $("nName").value = a.name;
-            if ($("nQrCodeSupply")) $("nQrCodeSupply").value = a.qrCode || "";
             if ($("nCat")) $("nCat").value = a.category;
             if ($("nQty")) $("nQty").value = a.qty ?? "";
             if ($("nUnit")) $("nUnit").value = a.unit || "";
             if ($("nLoc")) $("nLoc").value = a.location || "";
         } else {
-            if ($("nQrCodeSupply")) $("nQrCodeSupply").value = "";
             if ($("nLoc") && !isSupplyPage()) {
                 $("nLoc").value = "Admin Office";
             }
@@ -1890,7 +1884,6 @@ function initAdminExtras() {
                 const rows = [...$("roomAssetRows").querySelectorAll(".room-asset-entry")].map(row => ({
                     existingId: row.dataset.assetId || "",
                     name: (row.querySelector(".rm-row-name")?.value || "").trim(),
-                    qrCode: (row.querySelector(".rm-row-qr")?.value || "").trim(),
                     category: row.querySelector(".rm-row-cat")?.value || "Furniture",
                     qty: Number(row.querySelector(".rm-row-qty")?.value ?? 0),
                     unit: (row.querySelector(".rm-row-unit")?.value || "pcs").trim() || "pcs"
@@ -1912,7 +1905,7 @@ function initAdminExtras() {
                     const existing = r.existingId ? roomItemOf(r.existingId) : null;
                     const payload = {
                         name: r.name,
-                        qrCode: r.qrCode || (existing ? (existing.qrCode || "") : ""),
+                        qrCode: existing ? (existing.qrCode || "") : "",
                         category: r.category,
                         qty: r.qty,
                         unit: r.unit,
@@ -1953,10 +1946,9 @@ function initAdminExtras() {
             const resolvedTag = tag
                 ? ((tag.value || "").trim() || (existing && existing.tag) || nextTagIn(store, defaultPrefix))
                 : ((existing && existing.tag) || nextTagIn(store, defaultPrefix));
-            const qrVal = ($("nQrCodeSupply") ? $("nQrCodeSupply").value : (d.qrCodeSupply || "")).trim();
             const data = {
                 name: (d.name || "").trim(),
-                qrCode: qrVal || (existing ? (existing.qrCode || "") : ""),
+                qrCode: existing ? (existing.qrCode || "") : "",
                 tag: resolvedTag,
                 category: d.category,
                 qty: Number(d.qty),
@@ -1983,10 +1975,9 @@ function initAdminExtras() {
             const eid = $("invItemId") ? $("invItemId").value : "";
             const store = invStore();
             const existing = eid ? invItemOf(eid) : null;
-            const qrVal = ($("nQrCode") ? $("nQrCode").value : (d.qrCode || "")).trim();
             const data = {
                 name: (d.name || "").trim(),
-                qrCode: qrVal || (existing ? (existing.qrCode || "") : ""),
+                qrCode: existing ? (existing.qrCode || "") : "",
                 tag: (existing && existing.tag) || nextTagIn(store, "AST"),
                 category: d.category || "Other",
                 qty: Number(d.qty ?? 0),
@@ -2012,13 +2003,10 @@ function initAdminExtras() {
         if ($("invModalT")) $("invModalT").textContent = a ? "Edit item" : "Add item";
         if ($("invSave")) $("invSave").textContent = a ? "Save changes" : "Save item";
         if (a) {
-            if ($("nName")) $("nName").value = a.name || "";
-            if ($("nQrCode")) $("nQrCode").value = a.qrCode || "";
+            if ($("invName")) $("invName").value = a.name || "";
             if ($("nCat")) $("nCat").value = a.category || "Furniture";
             if ($("nQty")) $("nQty").value = a.qty ?? 0;
             if ($("nUnit")) $("nUnit").value = a.unit || "pcs";
-        } else if ($("nQrCode")) {
-            $("nQrCode").value = "";
         }
     };
 
@@ -2853,85 +2841,6 @@ function initQRIntegration() {
         };
     };
 
-    const parseFriendlyNameFromRawText = rawText => {
-        const text = String(rawText || "").trim();
-        if (!text) return "";
-
-        if (text.startsWith("{")) {
-            try {
-                const parsed = JSON.parse(text);
-                const fromJson = parsed.name || parsed.itemName || parsed.friendlyName || parsed.label || parsed.title || "";
-                if (String(fromJson).trim()) return String(fromJson).trim();
-            } catch { /* ignore invalid JSON */ }
-        }
-
-        const delimitedMatch = text.match(/^[^|;]+\s*[|;]\s*(.+)$/);
-        if (delimitedMatch && delimitedMatch[1].trim()) {
-            return delimitedMatch[1].trim();
-        }
-
-        const kvNameMatch = text.match(/(?:^|[,;\n])\s*(?:name|friendly_name|label|title)\s*[:=]\s*([^,;\n]+)/i);
-        if (kvNameMatch && kvNameMatch[1].trim()) {
-            return kvNameMatch[1].trim();
-        }
-
-        return "";
-    };
-
-    const humanizeCode = code => {
-        const cleaned = String(code || "").trim();
-        if (!cleaned) return "";
-
-        let candidate = cleaned;
-        if (/^https?:\/\//i.test(candidate)) {
-            try {
-                const u = new URL(candidate);
-                const lastSeg = u.pathname.split("/").filter(Boolean).pop();
-                candidate = decodeURIComponent(
-                    lastSeg || u.searchParams.get("name") || u.searchParams.get("code") || u.hostname
-                );
-            } catch { /* keep cleaned */ }
-        }
-
-        const formatted = candidate
-            .replace(/[_-]+/g, " ")
-            .replace(/([a-z])([A-Z])/g, "$1 $2")
-            .replace(/\s+/g, " ")
-            .trim();
-
-        return formatted
-            ? formatted.replace(/\b\w/g, ch => ch.toUpperCase())
-            : "";
-    };
-
-    const resolveFriendlyName = (rawText, info, targetKind) => {
-        // 1. Name embedded in the QR payload itself
-        const embeddedName = info.name || parseFriendlyNameFromRawText(rawText);
-        if (embeddedName) return String(embeddedName).trim();
-
-        // 2. Existing item (including archived or in another store) that already uses this qrCode
-        const qrNeedle = String(info.qrCode || "").trim().toLowerCase();
-        if (qrNeedle) {
-            const pools = [
-                ...Assets.rawAll(),
-                ...Supplies.rawAll(),
-                ...RoomAssets.rawAll()
-            ];
-            const existing = pools.find(
-                x => String(x.qrCode || "").trim().toLowerCase() === qrNeedle && String(x.name || "").trim()
-            );
-            if (existing) return String(existing.name).trim();
-        }
-
-        // 3. Formatted readable title derived from the code string itself
-        const derived = humanizeCode(info.qrCode || rawText);
-        if (derived) return derived;
-
-        if (targetKind === "supply") return "Cleaning Supply";
-        if (targetKind === "room_asset") return "Room Asset";
-        return "Office Item";
-    };
-
     const openTargetModalForItem = (kind, rec) => {
         if (kind === "room_asset") {
             if (typeof window.openRoomAssetEditor === "function" && rec.id) {
@@ -2944,8 +2853,7 @@ function initQRIntegration() {
 
         if (kind === "office_inv") {
             if ($("invItemId")) $("invItemId").value = rec.id || "";
-            if ($("nName")) $("nName").value = rec.name || "";
-            if ($("nQrCode")) $("nQrCode").value = rec.qrCode || "";
+            if ($("invName")) $("invName").value = rec.name || "";
             if ($("nCat")) $("nCat").value = rec.category || "Other";
             if ($("nQty")) $("nQty").value = rec.qty ?? 0;
             if ($("nUnit")) $("nUnit").value = rec.unit || "pcs";
@@ -2957,7 +2865,6 @@ function initQRIntegration() {
 
         if ($("assetId2")) $("assetId2").value = rec.id || "";
         if ($("nName")) $("nName").value = rec.name || "";
-        if ($("nQrCodeSupply")) $("nQrCodeSupply").value = rec.qrCode || "";
         if ($("nCat")) $("nCat").value = rec.category || "Cleaning supplies";
         if ($("nQty")) $("nQty").value = rec.qty ?? 0;
         if ($("nUnit")) $("nUnit").value = rec.unit || "pcs";
@@ -3069,14 +2976,14 @@ function initQRIntegration() {
             const win = window.open("", "_blank", "width=340,height=420");
             if (!win) { window.print(); return; }
             win.document.write(`
-                <html><body style="font-family:sans-serif;text-align:center;padding:20px;">
-                <h3 style="margin:0 0 6px;">${esc($("qrItemName").textContent)}</h3>
-                <div style="font-size:13px;color:#555;margin-bottom:12px;">${esc($("qrItemMeta").textContent)}</div>
-                ${src ? `<img src="${src}" width="180" height="180" alt="QR Code">` : ""}
-                <div style="margin-top:10px;font-family:monospace;font-weight:bold;">${esc($("qrItemTitle").textContent)}</div>
-                <script>window.onload=()=>{window.print();window.close();};<\/script>
-                </body></html>
-            `);
+<html><body style="font-family:sans-serif;text-align:center;padding:20px;">
+<h3 style="margin:0 0 6px;">${esc($("qrItemName").textContent)}</h3>
+<div style="font-size:13px;color:#555;margin-bottom:12px;">${esc($("qrItemMeta").textContent)}</div>
+${src ? `<img src="${src}" width="180" height="180" alt="QR Code">` : ""}
+<div style="margin-top:10px;font-family:monospace;font-weight:bold;">${esc($("qrItemTitle").textContent)}</div>
+<script>window.onload=()=>{window.print();window.close();};<\/script>
+</body></html>
+`);
             win.document.close();
         });
     }
@@ -3166,6 +3073,7 @@ function initQRIntegration() {
 
         if ($("qrScanErr")) $("qrScanErr").classList.add("d-none");
 
+        // Tab-driven target kind: room_asset (#tabAssets), office_inv (#tabInventory), supply (#tabSupplies)
         const targetKind = scanModalEl.dataset.expectedKind || info.kind || (isSupplyPage() ? "supply" : "office_inv");
         const matched = resolveRecordByScan(targetKind, info);
         const store = getStoreForKind(targetKind);
@@ -3179,13 +3087,18 @@ function initQRIntegration() {
                 patchData.qrCode = info.qrCode;
             }
 
+            // Quantity-only update on existing records (keeps friendly name, location, room, and tag untouched)
             savedRec = store.patch(
                 matched.id,
                 patchData,
                 `QR scanned (+1) — Quantity updated to ${nextQty} ${matched.unit || "pcs"}`
             );
         } else {
-            const friendlyName = resolveFriendlyName(decodedText, info, targetKind);
+            const friendlyName =
+                info.name ||
+                (window.prompt(`Enter a friendly name for QR "${info.qrCode}":`, "") || "").trim() ||
+                info.qrCode;
+
             const newTag = nextTagForStore(store, defaultPrefixForKind(targetKind));
             const newUnit = info.unit || "pcs";
             const newQty = info.qty !== null && info.qty > 0 ? info.qty : 1;

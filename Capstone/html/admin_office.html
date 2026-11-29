@@ -864,14 +864,6 @@
                                         placeholder="e.g. Disinfectant spray, Floor wax">
                                     <div class="invalid-feedback">Enter the supply name.</div>
                                 </div>
-                                <div class="col-sm-12">
-                                    <label class="form-label" for="nQrCodeSupply">QR / Barcode value <span
-                                            class="text-secondary">(optional)</span></label>
-                                    <input class="form-control" id="nQrCodeSupply" name="qrCodeSupply"
-                                        placeholder="e.g. scanned QR or barcode value">
-                                    <div class="form-text">Stored for QR/barcode matching while displaying the friendly
-                                        supply name.</div>
-                                </div>
                             </div>
                             <div class="row g-3 mb-3">
                                 <div class="col-sm-6">
@@ -943,19 +935,11 @@
                     <form id="inventoryForm" novalidate>
                         <input type="hidden" id="invItemId">
                         <div class="form-section" style="margin-top:0">Item</div>
-                        <div class="row g-3 mb-3">
-                            <div class="col-sm-12"><label class="form-label" for="nName">Item name</label>
-                                <input class="form-control" id="nName" name="name"
-                                    placeholder="e.g. Office chair, Desk lamp" required>
-                                <div class="invalid-feedback">Enter the item name.</div>
-                            </div>
-                            <div class="col-sm-12"><label class="form-label" for="nQrCode">QR / Barcode value <span
-                                        class="text-secondary">(optional)</span></label>
-                                <input class="form-control" id="nQrCode" name="qrCode"
-                                    placeholder="e.g. 8886411982553 or scanned code">
-                                <div class="form-text">Stored for QR/barcode matching while displaying the friendly item
-                                    name.</div>
-                            </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="invName">Item name</label>
+                            <input class="form-control" id="invName" name="name"
+                                placeholder="e.g. Office chair, Desk lamp" required>
+                            <div class="invalid-feedback">Enter the item name.</div>
                         </div>
                         <div class="mb-1"><label class="form-label" for="nCat">Category</label>
                             <select class="form-select" id="nCat" name="category">
@@ -1049,7 +1033,8 @@
                     <div class="seg mb-3" role="group" aria-label="What do you want to change?">
                         <button type="button" class="seg-btn active" data-pf="name" aria-pressed="true">Change
                             name</button>
-                        <button type="button" class="seg-btn" data-pf="pw" aria-pressed="false">Change password</button>
+                        <button type="button" class="seg-btn" data-pf="pw" aria-pressed="false">Change
+                            password</button>
                     </div>
                     <form id="profileForm" novalidate autocomplete="off">
                         <div id="pfPaneName">
@@ -1104,7 +1089,8 @@
                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <rect x="3" y="4" width="18" height="4" rx="1" />
                                     <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" />
-                                </svg></span><span><b>Move to archive</b><small>Hide it from the list. You can restore
+                                </svg></span><span><b>Move to archive</b><small>Hide it from the list. You can
+                                    restore
                                     it anytime.</small></span></button>
                         <button type="button" class="choice danger" id="chPurge"><span class="choice-ic"><svg
                                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -1115,9 +1101,11 @@
                                     undone.</small></span></button>
                     </div>
                     <div id="delConfirm" class="d-none">
-                        <div class="alert alert-danger small mb-2"><b>This can't be undone.</b> The item will be removed
+                        <div class="alert alert-danger small mb-2"><b>This can't be undone.</b> The item will be
+                            removed
                             from the inventory for good. The activity log keeps a record that it was deleted.</div>
-                        <button type="button" class="btn btn-link btn-sm p-0" id="delBack">Back to the choices</button>
+                        <button type="button" class="btn btn-link btn-sm p-0" id="delBack">Back to the
+                            choices</button>
                     </div>
                 </div>
                 <div class="modal-footer"><button type="button" class="btn btn-outline-secondary"
@@ -1137,7 +1125,8 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <div id="qrReaderBox" class="rounded-3 overflow-hidden border mb-3" style="min-height:240px"></div>
+                    <div id="qrReaderBox" class="rounded-3 overflow-hidden border mb-3" style="min-height:240px">
+                    </div>
                     <div id="qrLiveStatus" class="alert alert-secondary py-2 px-3 small d-none mb-3" role="status">
                     </div>
                     <div class="mb-2">
