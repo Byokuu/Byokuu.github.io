@@ -106,6 +106,16 @@
                         <span>Add New Asset</span>
                     </button>
                     <button type="button" class="admin-side-action" data-bs-toggle="modal"
+                        data-bs-target="#inventoryModal">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                            <rect x="9" y="3" width="6" height="4" rx="1" />
+                            <path d="M9 12h6M9 16h4" />
+                        </svg>
+                        <span>Add New Item</span>
+                    </button>
+                    <button type="button" class="admin-side-action" data-bs-toggle="modal"
                         data-bs-target="#reportModal">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -250,6 +260,7 @@
                                                 <th>Asset</th>
                                                 <th>Category</th>
                                                 <th>Quantity</th>
+                                                <th class="col-broken is-hidden-col">Broken</th>
                                                 <th>Updated</th>
                                                 <th class="text-end">Actions</th>
                                             </tr>
@@ -456,7 +467,7 @@
                             <div>
                                 <div class="ws-title-group">
                                     <h2 class="ws-title">Damage Reports</h2>
-                                    <span class="ws-role-pill">Admin Office</span>
+                                    <span class="ws-role-pill">FAMO</span>
                                 </div>
                                 <p class="text-secondary small mb-0 mt-1">Monitor damages you reported and review your
                                     completed repair history.</p>
@@ -470,55 +481,56 @@
                         <div class="row g-3 mb-4">
                             <div class="col-6 col-md-4">
                                 <div class="panel stat">
-                                    <div class="n" id="cTotal">0</div>
+                                    <div class="n" id="clTotal">0</div>
                                     <div class="text-secondary">Reported</div>
                                 </div>
                             </div>
                             <div class="col-6 col-md-4">
                                 <div class="panel stat prog">
-                                    <div class="n" id="cOpen">0</div>
+                                    <div class="n" id="clOpen">0</div>
                                     <div class="text-secondary">Active / Open</div>
                                 </div>
                             </div>
                             <div class="col-12 col-md-4">
                                 <div class="panel stat fixed">
-                                    <div class="n" id="cFixed">0</div>
-                                    <div class="text-secondary">Fixed History</div>
+                                    <div class="n" id="clFixed">0</div>
+                                    <div class="text-secondary">Fixed Damages History</div>
                                 </div>
                             </div>
                         </div>
 
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                            <ul class="nav damage-subtabs" id="officeDamageSubtabs" role="tablist">
+                            <ul class="nav damage-subtabs" id="clientDamageSubtabs" role="tablist">
                                 <li class="nav-item" role="presentation">
-                                    <button class="nav-link active" id="officeSubReportedTab" data-bs-toggle="tab"
-                                        data-bs-target="#officePaneReported" type="button" role="tab"
-                                        aria-controls="officePaneReported" aria-selected="true">Reported
-                                        damages</button>
+                                    <button class="nav-link active" id="clientSubReportedTab" data-bs-toggle="tab"
+                                        data-bs-target="#clientPaneReported" type="button" role="tab"
+                                        aria-controls="clientPaneReported" aria-selected="true">Reported
+                                        Damages</button>
                                 </li>
                                 <li class="nav-item" role="presentation">
-                                    <button class="nav-link" id="officeSubHistoryTab" data-bs-toggle="tab"
-                                        data-bs-target="#officePaneHistory" type="button" role="tab"
-                                        aria-controls="officePaneHistory" aria-selected="false">Fixed history</button>
+                                    <button class="nav-link" id="clientSubHistoryTab" data-bs-toggle="tab"
+                                        data-bs-target="#clientPaneHistory" type="button" role="tab"
+                                        aria-controls="clientPaneHistory" aria-selected="false">Fixed Damages
+                                        History</button>
                                 </li>
                             </ul>
                         </div>
 
-                        <div class="tab-content" id="officeDamageSubtabContent">
-                            <div class="tab-pane fade show active" id="officePaneReported" role="tabpanel"
-                                aria-labelledby="officeSubReportedTab">
+                        <div class="tab-content" id="clientDamageSubtabContent">
+                            <div class="tab-pane fade show active" id="clientPaneReported" role="tabpanel"
+                                aria-labelledby="clientSubReportedTab">
                                 <div class="ws-toolbar">
-                                    <input id="aoDmgSearch" class="form-control flex-grow-1" style="min-width:220px"
+                                    <input id="clDmgSearch" class="form-control flex-grow-1" style="min-width:220px"
                                         type="search" placeholder="Search ticket, building, or room..."
                                         aria-label="Search reported damages">
-                                    <div class="d-flex gap-2">
-                                        <select id="aoDmgStatus" class="form-select w-auto"
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <select id="clDmgStatus" class="form-select w-auto"
                                             aria-label="Filter by status">
                                             <option value="">All statuses</option>
                                             <option>Pending</option>
                                             <option>In progress</option>
                                         </select>
-                                        <select id="aoDmgUrg" class="form-select" aria-label="Filter by urgency">
+                                        <select id="clFUrg" class="form-select w-auto" aria-label="Filter by urgency">
                                             <option value="">All urgency</option>
                                             <option>High</option>
                                             <option>Medium</option>
@@ -539,14 +551,20 @@
                                                     <th class="text-end">Actions</th>
                                                 </tr>
                                             </thead>
-                                            <tbody id="aoDmgRows"></tbody>
+                                            <tbody id="clDmgRows"></tbody>
                                         </table>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="tab-pane fade" id="officePaneHistory" role="tabpanel"
-                                aria-labelledby="officeSubHistoryTab">
+                            <div class="tab-pane fade" id="clientPaneHistory" role="tabpanel"
+                                aria-labelledby="clientSubHistoryTab">
+                                <div class="ws-toolbar">
+                                    <input id="clientHistSearch" class="form-control flex-grow-1"
+                                        style="min-width:220px" type="search"
+                                        placeholder="Search fixed ticket or place..."
+                                        aria-label="Search damage history">
+                                </div>
                                 <div class="ws-table-card">
                                     <div class="table-responsive">
                                         <table class="table table-hover mb-0">
@@ -559,7 +577,7 @@
                                                     <th>Fixed</th>
                                                 </tr>
                                             </thead>
-                                            <tbody id="officeSubFixedRows"></tbody>
+                                            <tbody id="clientDamageHistRows"></tbody>
                                         </table>
                                     </div>
                                 </div>
@@ -637,45 +655,55 @@
                     <form id="ticketForm" novalidate>
                         <div class="who-chip" id="whoChip"><span class="user-avatar"></span>
                             <div>
-                                <div class="who-label">Logging as</div>
+                                <div class="who-label">Reporting as</div>
                                 <div class="who-name"></div>
                                 <div class="who-meta"></div>
                             </div>
                         </div>
-                        <div class="mb-3 d-none">
-                            <label class="form-label" for="reporter">Your Name</label>
-                            <input class="form-control" id="reporter" name="reporter"
-                                placeholder="Name of the office staff logging this" required>
-                            <div class="invalid-feedback">Enter your name.</div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label" for="onBehalf">Reported by <span class="text-secondary">(if
-                                    someone else)</span></label>
-                            <input class="form-control" id="onBehalf" name="onBehalf"
-                                placeholder="e.g. Prof. Santos, if they called or walked in">
+                        <div class="row g-3 mb-3 d-none">
+                            <div class="col-sm">
+                                <label class="form-label" for="role">I am a</label>
+                                <select class="form-select" id="role" name="role">
+                                    <option>Student</option>
+                                    <option>Professor</option>
+                                    <option>Staff</option>
+                                    <option>Director</option>
+                                </select>
+                            </div>
+                            <div class="col-sm">
+                                <label class="form-label" for="reporter">Your name</label>
+                                <input class="form-control" id="reporter" name="reporter" required>
+                                <div class="invalid-feedback">Enter your name.</div>
+                            </div>
+                            <div class="col-sm" id="idWrap">
+                                <label class="form-label" for="idNo" id="idLabel">Student No.</label>
+                                <input class="form-control" id="idNo" name="idNo" required>
+                                <div class="invalid-feedback">Enter your ID number.</div>
+                            </div>
                         </div>
                         <div class="form-section">Damage details</div>
                         <div class="mb-3">
                             <label class="form-label" for="title">What is damaged?</label>
                             <input class="form-control" id="title" name="title"
-                                placeholder="e.g. Cracked window, flickering lights" required>
+                                placeholder="e.g. Broken chair, leaking faucet" required>
                             <div class="invalid-feedback">Describe the damage in a few words.</div>
                         </div>
                         <div class="row g-3 mb-3">
                             <div class="col-sm-6">
                                 <label class="form-label" for="building">Building</label>
-                                <input class="form-control" id="building" name="building"
-                                    placeholder="e.g. Main Building, Library" required>
+                                <input class="form-control" id="building" name="building" list="buildingList"
+                                    placeholder="e.g. Main Building, New Building" required>
                                 <div class="invalid-feedback">Enter the building.</div>
                             </div>
                             <div class="col-sm-6">
-                                <label class="form-label" for="location">Room / Spot</label>
-                                <input class="form-control" id="location" name="location" required>
+                                <label class="form-label" for="location">Room / spot</label>
+                                <input class="form-control" id="location" name="location"
+                                    placeholder="e.g. NB401, Room 204, 2nd floor CR" required>
                                 <div class="invalid-feedback">Say where exactly.</div>
                             </div>
                         </div>
                         <div class="row g-3 mb-3">
-                            <div class="col-sm-4">
+                            <div class="col-sm-6">
                                 <label class="form-label" for="category">Type</label>
                                 <select class="form-select" id="category" name="category">
                                     <option>Furniture</option>
@@ -687,8 +715,8 @@
                                     <option>Other</option>
                                 </select>
                             </div>
-                            <div class="col-sm-5">
-                                <label class="form-label" id="urgLbl">Priority</label>
+                            <div class="col-sm-6">
+                                <label class="form-label" id="urgLbl">How urgent?</label>
                                 <div class="seg-radio" role="radiogroup" aria-labelledby="urgLbl">
                                     <input type="radio" class="btn-check" name="urgency" id="urgLow" value="Low"
                                         autocomplete="off"><label class="u-low" for="urgLow">Low</label>
@@ -698,17 +726,10 @@
                                         autocomplete="off"><label class="u-high" for="urgHigh">High</label>
                                 </div>
                             </div>
-                            <div class="col-sm-3">
-                                <label class="form-label" for="status">Starting Status</label>
-                                <select class="form-select" id="status" name="status">
-                                    <option>Pending</option>
-                                    <option>In progress</option>
-                                </select>
-                            </div>
                         </div>
                         <div class="form-section">Additional information</div>
-                        <div>
-                            <label class="form-label" for="description">More Details <span
+                        <div class="mb-3">
+                            <label class="form-label" for="description">More details <span
                                     class="text-secondary">(optional)</span></label>
                             <textarea class="form-control" id="description" name="description" rows="3"></textarea>
                         </div>
@@ -787,7 +808,8 @@
                     </div>
                     <p class="text-secondary small text-center mt-3 mb-3">Change its status anytime from the Actions
                         column.</p>
-                    <button class="btn btn-maroon w-100 py-2" data-bs-dismiss="modal">Back to damage reports</button>
+                    <button type="button" class="btn btn-maroon w-100 py-2" data-bs-dismiss="modal">Back to damage
+                        reports</button>
                 </div>
             </div>
         </div>
@@ -1026,39 +1048,43 @@
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h2 class="h5 mb-0" id="profT">Edit profile</h2><button type="button" class="btn-close"
-                        data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h2 class="h5 mb-0" id="profT">Edit profile</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <div class="seg mb-3" role="group" aria-label="What do you want to change?">
                         <button type="button" class="seg-btn active" data-pf="name" aria-pressed="true">Change
                             name</button>
-                        <button type="button" class="seg-btn" data-pf="pw" aria-pressed="false">Change
-                            password</button>
+                        <button type="button" class="seg-btn" data-pf="pw" aria-pressed="false">Change password</button>
                     </div>
                     <form id="profileForm" novalidate autocomplete="off">
                         <div id="pfPaneName">
-                            <div class="mb-3"><label class="form-label" for="pfName">Full name</label>
+                            <div class="mb-3">
+                                <label class="form-label" for="pfName">Full name</label>
                                 <input class="form-control" id="pfName" autocomplete="off" required>
                                 <div class="invalid-feedback">Enter your name.</div>
                             </div>
-                            <div><label class="form-label" for="pfId">Username</label>
+                            <div>
+                                <label class="form-label" for="pfId">Username</label>
                                 <input class="form-control locked" id="pfId" readonly tabindex="-1">
                                 <div class="form-text">This can't be changed.</div>
                             </div>
                         </div>
                         <div id="pfPanePw" class="d-none">
-                            <div class="mb-3"><label class="form-label" for="pfCur">Current password</label>
+                            <div class="mb-3">
+                                <label class="form-label" for="pfCur">Current password</label>
                                 <input class="form-control" type="password" id="pfCur" autocomplete="new-password"
                                     readonly>
                                 <div class="invalid-feedback">Enter your current password.</div>
                             </div>
-                            <div class="mb-3"><label class="form-label" for="pfNew">New password</label>
+                            <div class="mb-3">
+                                <label class="form-label" for="pfNew">New password</label>
                                 <input class="form-control" type="password" id="pfNew" autocomplete="new-password"
                                     readonly>
                                 <div class="invalid-feedback">Enter a new password.</div>
                             </div>
-                            <div><label class="form-label" for="pfNew2">Confirm new password</label>
+                            <div>
+                                <label class="form-label" for="pfNew2">Confirm new password</label>
                                 <input class="form-control" type="password" id="pfNew2" autocomplete="new-password"
                                     readonly>
                                 <div class="invalid-feedback">Repeat the new password.</div>
@@ -1067,9 +1093,10 @@
                         <div class="text-danger small mt-3 d-none" id="profErr"></div>
                     </form>
                 </div>
-                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary"
-                        data-bs-dismiss="modal">Cancel</button><button type="submit" form="profileForm"
-                        class="btn btn-maroon">Save changes</button></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" form="profileForm" class="btn btn-maroon">Save changes</button>
+                </div>
             </div>
         </div>
     </div>
@@ -1169,6 +1196,52 @@
                         Damage</button>
                     <button type="button" class="btn btn-maroon" id="qrEditItemBtn">Edit</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade slide-up modal-admin" id="cancelReportModal" tabindex="-1" aria-labelledby="cancelRepT"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="h5 mb-0" id="cancelRepT">Cancel damage report</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="cancelReportForm" novalidate>
+                    <div class="modal-body">
+                        <input type="hidden" id="cancelRepId">
+                        <p class="mb-1 fw-semibold" id="cancelRepItem"></p>
+                        <p class="small text-secondary mb-3" id="cancelRepMeta"></p>
+
+                        <div class="alert alert-warning small mb-3">
+                            This will cancel the open damage report, remove attached photos, and record the cancellation
+                            in the activity log.
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="cancelRepReason">Reason for cancellation <span
+                                    class="text-secondary">(optional)</span></label>
+                            <select class="form-select mb-2" id="cancelRepPreset"
+                                aria-label="Quick cancellation reasons">
+                                <option value="">Choose a common reason...</option>
+                                <option value="Reported by mistake / duplicate report">Reported by mistake / duplicate
+                                    report</option>
+                                <option value="Issue resolved before maintenance arrived">Issue resolved before
+                                    maintenance arrived</option>
+                                <option value="Wrong building or room specified">Wrong building or room specified
+                                </option>
+                            </select>
+                            <textarea class="form-control" id="cancelRepReason" name="reason" rows="2"
+                                placeholder="Add details if needed..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep
+                            report</button>
+                        <button type="submit" class="btn btn-danger" id="cancelRepSubmit">Confirm cancellation</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

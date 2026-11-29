@@ -417,78 +417,113 @@
                             <div>
                                 <div class="ws-title-group">
                                     <h2 class="ws-title">Damage Reports</h2>
-                                    <span class="ws-role-pill">FAMO</span>
+                                    <span class="ws-role-pill">Admin Office</span>
                                 </div>
-                                <p class="text-secondary small mb-0 mt-1">Review incoming campus damage tickets, assign
-                                    personnel, and update repair status.</p>
+                                <p class="text-secondary small mb-0 mt-1">Monitor damages you reported and review your
+                                    completed repair history.</p>
                             </div>
                             <div class="ws-actions">
                                 <button class="btn btn-gold btn-sm px-3" type="button" data-bs-toggle="modal"
-                                    data-bs-target="#reportModal">+ Log a Damage</button>
+                                    data-bs-target="#reportModal">+ Report a Damage</button>
                             </div>
                         </div>
 
                         <div class="row g-3 mb-4">
-                            <div class="col-6 col-md-3">
+                            <div class="col-6 col-md-4">
                                 <div class="panel stat">
                                     <div class="n" id="cTotal">0</div>
-                                    <div class="text-secondary">Total tickets</div>
+                                    <div class="text-secondary">Reported</div>
                                 </div>
                             </div>
-                            <div class="col-6 col-md-3">
-                                <div class="panel stat">
-                                    <div class="n" id="cPending">0</div>
-                                    <div class="text-secondary">Pending</div>
-                                </div>
-                            </div>
-                            <div class="col-6 col-md-3">
+                            <div class="col-6 col-md-4">
                                 <div class="panel stat prog">
-                                    <div class="n" id="cProg">0</div>
-                                    <div class="text-secondary">In progress</div>
+                                    <div class="n" id="cOpen">0</div>
+                                    <div class="text-secondary">Active / Open</div>
                                 </div>
                             </div>
-                            <div class="col-6 col-md-3">
+                            <div class="col-12 col-md-4">
                                 <div class="panel stat fixed">
                                     <div class="n" id="cFixed">0</div>
-                                    <div class="text-secondary">Fixed</div>
+                                    <div class="text-secondary">Fixed History</div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="ws-toolbar">
-                            <input id="search" class="form-control flex-grow-1" style="min-width:220px" type="search"
-                                placeholder="Search ticket, place, or reporter..." aria-label="Search tickets">
-                            <div class="d-flex flex-wrap gap-2">
-                                <select id="fStatus" class="form-select w-auto" aria-label="Filter by status">
-                                    <option value="">All statuses</option>
-                                    <option>Pending</option>
-                                    <option>In progress</option>
-                                </select>
-                                <select id="fUrg" class="form-select w-auto" aria-label="Filter by urgency">
-                                    <option value="">All urgency</option>
-                                    <option>High</option>
-                                    <option>Medium</option>
-                                    <option>Low</option>
-                                </select>
-                            </div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <ul class="nav damage-subtabs" id="officeDamageSubtabs" role="tablist">
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link active" id="officeSubReportedTab" data-bs-toggle="tab"
+                                        data-bs-target="#officePaneReported" type="button" role="tab"
+                                        aria-controls="officePaneReported" aria-selected="true">Reported
+                                        damages</button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="officeSubHistoryTab" data-bs-toggle="tab"
+                                        data-bs-target="#officePaneHistory" type="button" role="tab"
+                                        aria-controls="officePaneHistory" aria-selected="false">Fixed history</button>
+                                </li>
+                            </ul>
                         </div>
 
-                        <div class="ws-table-card">
-                            <div class="table-responsive">
-                                <table class="table table-hover mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th>Ticket</th>
-                                            <th>Damage</th>
-                                            <th>Reported by</th>
-                                            <th>Urgency</th>
-                                            <th>Status</th>
-                                            <th>Assigned to</th>
-                                            <th></th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="rows"></tbody>
-                                </table>
+                        <div class="tab-content" id="officeDamageSubtabContent">
+                            <div class="tab-pane fade show active" id="officePaneReported" role="tabpanel"
+                                aria-labelledby="officeSubReportedTab">
+                                <div class="ws-toolbar">
+                                    <input id="aoDmgSearch" class="form-control flex-grow-1" style="min-width:220px"
+                                        type="search" placeholder="Search ticket, building, or room..."
+                                        aria-label="Search reported damages">
+                                    <div class="d-flex gap-2">
+                                        <select id="aoDmgStatus" class="form-select w-auto"
+                                            aria-label="Filter by status">
+                                            <option value="">All statuses</option>
+                                            <option>Pending</option>
+                                            <option>In progress</option>
+                                        </select>
+                                        <select id="aoDmgUrg" class="form-select w-auto" aria-label="Filter by urgency">
+                                            <option value="">All urgency</option>
+                                            <option>High</option>
+                                            <option>Medium</option>
+                                            <option>Low</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="ws-table-card">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Ticket</th>
+                                                    <th>Damage</th>
+                                                    <th>Urgency</th>
+                                                    <th>Status</th>
+                                                    <th>Reported</th>
+                                                    <th class="text-end">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="aoDmgRows"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="tab-pane fade" id="officePaneHistory" role="tabpanel"
+                                aria-labelledby="officeSubHistoryTab">
+                                <div class="ws-table-card">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Ticket</th>
+                                                    <th>Damage</th>
+                                                    <th>Status</th>
+                                                    <th>Reported</th>
+                                                    <th>Fixed</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="officeSubFixedRows"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -679,15 +714,6 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="row g-3 mt-1 mb-3">
-                            <div class="col-sm-6">
-                                <label class="form-label" for="rAssignee">Assign to <span
-                                        class="text-secondary">(optional)</span></label>
-                                <select class="form-select" id="rAssignee" name="assignee">
-                                    <option value="">Unassigned</option>
-                                </select>
-                            </div>
-                        </div>
                         <div class="form-section">Additional information</div>
                         <div>
                             <label class="form-label" for="description">More Details <span
@@ -769,7 +795,8 @@
                     </div>
                     <p class="text-secondary small text-center mt-3 mb-3">Change its status anytime from the Actions
                         column.</p>
-                    <button class="btn btn-maroon w-100 py-2" data-bs-dismiss="modal">Back to damage reports</button>
+                    <button type="button" class="btn btn-maroon w-100 py-2" data-bs-dismiss="modal">Back to damage
+                        reports</button>
                 </div>
             </div>
         </div>
@@ -925,8 +952,8 @@
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h2 class="h5 mb-0" id="profT">Edit profile</h2><button type="button" class="btn-close"
-                        data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h2 class="h5 mb-0" id="profT">Edit profile</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <div class="seg mb-3" role="group" aria-label="What do you want to change?">
@@ -936,27 +963,32 @@
                     </div>
                     <form id="profileForm" novalidate autocomplete="off">
                         <div id="pfPaneName">
-                            <div class="mb-3"><label class="form-label" for="pfName">Full name</label>
+                            <div class="mb-3">
+                                <label class="form-label" for="pfName">Full name</label>
                                 <input class="form-control" id="pfName" autocomplete="off" required>
                                 <div class="invalid-feedback">Enter your name.</div>
                             </div>
-                            <div><label class="form-label" for="pfId">Username</label>
+                            <div>
+                                <label class="form-label" for="pfId">Username</label>
                                 <input class="form-control locked" id="pfId" readonly tabindex="-1">
                                 <div class="form-text">This can't be changed.</div>
                             </div>
                         </div>
                         <div id="pfPanePw" class="d-none">
-                            <div class="mb-3"><label class="form-label" for="pfCur">Current password</label>
+                            <div class="mb-3">
+                                <label class="form-label" for="pfCur">Current password</label>
                                 <input class="form-control" type="password" id="pfCur" autocomplete="new-password"
                                     readonly>
                                 <div class="invalid-feedback">Enter your current password.</div>
                             </div>
-                            <div class="mb-3"><label class="form-label" for="pfNew">New password</label>
+                            <div class="mb-3">
+                                <label class="form-label" for="pfNew">New password</label>
                                 <input class="form-control" type="password" id="pfNew" autocomplete="new-password"
                                     readonly>
                                 <div class="invalid-feedback">Enter a new password.</div>
                             </div>
-                            <div><label class="form-label" for="pfNew2">Confirm new password</label>
+                            <div>
+                                <label class="form-label" for="pfNew2">Confirm new password</label>
                                 <input class="form-control" type="password" id="pfNew2" autocomplete="new-password"
                                     readonly>
                                 <div class="invalid-feedback">Repeat the new password.</div>
@@ -965,9 +997,10 @@
                         <div class="text-danger small mt-3 d-none" id="profErr"></div>
                     </form>
                 </div>
-                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary"
-                        data-bs-dismiss="modal">Cancel</button><button type="submit" form="profileForm"
-                        class="btn btn-maroon">Save changes</button></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" form="profileForm" class="btn btn-maroon">Save changes</button>
+                </div>
             </div>
         </div>
     </div>

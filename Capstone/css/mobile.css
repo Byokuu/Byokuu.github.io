@@ -518,6 +518,46 @@ body[data-page="student"] #clientDamageHistRows tr td:nth-child(5) {
     color: var(--ink);
 }
 
+#roomMonitorRows tr td:nth-child(4) {
+    order: 4;
+    flex: 0 0 auto;
+    background: #f7e9ea;
+    color: var(--maroon) !important;
+    font-weight: 700 !important;
+    font-size: .85rem !important;
+    padding: .22rem .6rem !important;
+    border-radius: 999px;
+}
+
+#roomMonitorRows tr td.col-broken {
+    order: 4;
+    flex: 0 0 auto;
+    background: #fdecea;
+    color: #b3261e !important;
+    font-weight: 700 !important;
+    font-size: .85rem !important;
+    padding: .22rem .6rem !important;
+    border-radius: 999px;
+}
+
+#roomMonitorRows tr td.col-broken::before {
+    content: "Broken: ";
+    font-weight: 600;
+}
+
+#roomMonitorRows tr td:nth-child(6) {
+    order: 5;
+    flex: 1 1 100%;
+    font-size: .8rem;
+    color: var(--mute);
+}
+
+#roomMonitorRows tr td:nth-child(6)::before {
+    content: "Updated: ";
+    font-weight: 600;
+    color: var(--ink);
+}
+
 #roomMonitorRows tr td.text-end {
     order: 10;
 }

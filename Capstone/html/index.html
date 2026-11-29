@@ -612,7 +612,6 @@
                             <input type="file" id="photoCamera" accept="image/*" capture="environment" hidden>
                             <div class="photo-preview" id="photoPreview"></div>
                         </div>
-
                     </form>
                 </div>
                 <div class="modal-footer">
@@ -662,7 +661,7 @@
                     </div>
                     <p class="text-secondary small text-center mt-3 mb-3">Keep this number to track your damage
                         report.</p>
-                    <button class="btn btn-maroon w-100 py-2" data-bs-dismiss="modal">Done</button>
+                    <button type="button" class="btn btn-maroon w-100 py-2" data-bs-dismiss="modal">Done</button>
                 </div>
             </div>
         </div>
@@ -748,12 +747,58 @@
         </div>
     </div>
 
+    <div class="modal fade slide-up modal-admin" id="cancelReportModal" tabindex="-1" aria-labelledby="cancelRepT"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="h5 mb-0" id="cancelRepT">Cancel damage report</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="cancelReportForm" novalidate>
+                    <div class="modal-body">
+                        <input type="hidden" id="cancelRepId">
+                        <p class="mb-1 fw-semibold" id="cancelRepItem"></p>
+                        <p class="small text-secondary mb-3" id="cancelRepMeta"></p>
+
+                        <div class="alert alert-warning small mb-3">
+                            This will cancel the open damage report, remove attached photos, and record the cancellation
+                            in the activity log.
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="cancelRepReason">Reason for cancellation <span
+                                    class="text-secondary">(optional)</span></label>
+                            <select class="form-select mb-2" id="cancelRepPreset"
+                                aria-label="Quick cancellation reasons">
+                                <option value="">Choose a common reason...</option>
+                                <option value="Reported by mistake / duplicate report">Reported by mistake / duplicate
+                                    report</option>
+                                <option value="Issue resolved before maintenance arrived">Issue resolved before
+                                    maintenance arrived</option>
+                                <option value="Wrong building or room specified">Wrong building or room specified
+                                </option>
+                            </select>
+                            <textarea class="form-control" id="cancelRepReason" name="reason" rows="2"
+                                placeholder="Add details if needed..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep
+                            report</button>
+                        <button type="submit" class="btn btn-danger" id="cancelRepSubmit">Confirm cancellation</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade slide-up" id="profileModal" tabindex="-1" aria-labelledby="profT" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h2 class="h5 mb-0" id="profT">Edit profile</h2><button type="button" class="btn-close"
-                        data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h2 class="h5 mb-0" id="profT">Edit profile</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <div class="seg mb-3" role="group" aria-label="What do you want to change?">
@@ -763,27 +808,32 @@
                     </div>
                     <form id="profileForm" novalidate autocomplete="off">
                         <div id="pfPaneName">
-                            <div class="mb-3"><label class="form-label" for="pfName">Full name</label>
+                            <div class="mb-3">
+                                <label class="form-label" for="pfName">Full name</label>
                                 <input class="form-control" id="pfName" autocomplete="off" required>
                                 <div class="invalid-feedback">Enter your name.</div>
                             </div>
-                            <div><label class="form-label" for="pfId">Student no. / Employee ID</label>
+                            <div>
+                                <label class="form-label" for="pfId">Student no. / Employee ID</label>
                                 <input class="form-control locked" id="pfId" readonly tabindex="-1">
                                 <div class="form-text">This can't be changed.</div>
                             </div>
                         </div>
                         <div id="pfPanePw" class="d-none">
-                            <div class="mb-3"><label class="form-label" for="pfCur">Current password</label>
+                            <div class="mb-3">
+                                <label class="form-label" for="pfCur">Current password</label>
                                 <input class="form-control" type="password" id="pfCur" autocomplete="new-password"
                                     readonly>
                                 <div class="invalid-feedback">Enter your current password.</div>
                             </div>
-                            <div class="mb-3"><label class="form-label" for="pfNew">New password</label>
+                            <div class="mb-3">
+                                <label class="form-label" for="pfNew">New password</label>
                                 <input class="form-control" type="password" id="pfNew" autocomplete="new-password"
                                     readonly>
                                 <div class="invalid-feedback">Enter a new password.</div>
                             </div>
-                            <div><label class="form-label" for="pfNew2">Confirm new password</label>
+                            <div>
+                                <label class="form-label" for="pfNew2">Confirm new password</label>
                                 <input class="form-control" type="password" id="pfNew2" autocomplete="new-password"
                                     readonly>
                                 <div class="invalid-feedback">Repeat the new password.</div>
@@ -792,9 +842,10 @@
                         <div class="text-danger small mt-3 d-none" id="profErr"></div>
                     </form>
                 </div>
-                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary"
-                        data-bs-dismiss="modal">Cancel</button><button type="submit" form="profileForm"
-                        class="btn btn-maroon">Save changes</button></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" form="profileForm" class="btn btn-maroon">Save changes</button>
+                </div>
             </div>
         </div>
     </div>

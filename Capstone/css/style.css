@@ -1790,3 +1790,7 @@ body[data-page="famo"] #adminBottomNav [data-bs-target="#tabInventory"] {
     align-items: center;
     justify-content: center;
 }
+
+.col-broken.is-hidden-col {
+  display: none;
+}

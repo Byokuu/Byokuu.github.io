@@ -120,10 +120,271 @@ const roomLabelOf = a => {
     return rm || bld || "Unassigned Room";
 };
 
+function normalizeRoomCode(room = "", building = "") {
+    let rawRoom = String(room).trim().toUpperCase();
+    const rawBuilding = String(building).trim().toUpperCase();
+
+    if (!rawRoom) return "";
+
+    if (rawBuilding && rawRoom.includes(" - ")) {
+        const parts = rawRoom.split(" - ").map(s => s.trim());
+        if (parts[0] === rawBuilding && parts.length > 1) {
+            rawRoom = parts.slice(1).join(" ");
+        }
+    }
+
+    const words = rawBuilding.replace(/[^A-Z0-9\s]/g, " ").trim().split(/\s+/).filter(Boolean);
+    const initials = words.map((w) => w[0]).join("");
+
+    let cleaned = rawRoom.replace(/[\s\-_]+/g, "");
+
+    if (initials.length >= 2 && cleaned.startsWith(initials) && cleaned.length > initials.length) {
+        cleaned = cleaned.slice(initials.length);
+    }
+
+    if (/^\d+$/.test(cleaned)) {
+        cleaned = String(Number(cleaned));
+    }
+
+    return cleaned;
+}
+
+function buildRoomLookupKey(building = "", room = "") {
+    const bKey = String(building).trim().toLowerCase().replace(/\s+/g, " ");
+    const rKey = normalizeRoomCode(room, building).toLowerCase();
+    return `${bKey}::${rKey}`;
+}
+
+function parseReportQuantity(text = "", explicitQty = null) {
+    if (explicitQty !== null && explicitQty !== undefined && explicitQty !== "") {
+        const num = Number(explicitQty);
+        if (Number.isFinite(num) && num > 0) return Math.floor(num);
+    }
+
+    const str = String(text).trim();
+    if (!str) return 1;
+
+    const leadingMatch = str.match(/^\s*(\d+)\s*(?:x\b|\s+broken\b|\s+[a-zA-Z]+)/i);
+    if (leadingMatch) {
+        const val = parseInt(leadingMatch[1], 10);
+        if (val > 0) return val;
+    }
+
+    const brokenMatch = str.match(/\b(\d+)\s+broken\b|\bbroken\s+(\d+)\b/i);
+    if (brokenMatch) {
+        const val = parseInt(brokenMatch[1] || brokenMatch[2], 10);
+        if (val > 0) return val;
+    }
+
+    return 1;
+}
+
+function normalizeRoomAsset(asset) {
+    const broken = Math.max(0, Number(asset.broken) || 0);
+    const rawAvailable = asset.available !== undefined
+        ? Number(asset.available)
+        : (asset.qty !== undefined
+            ? Number(asset.qty)
+            : Number(asset.working ?? asset.total ?? 0));
+    const available = Math.max(0, Number.isFinite(rawAvailable) ? rawAvailable : 0);
+    const total = asset.total !== undefined
+        ? Math.max(available + broken, Number(asset.total) || 0)
+        : available + broken;
+
+    return {
+        ...asset,
+        qty: available,
+        broken,
+        available,
+        working: available,
+        total,
+    };
+}
+
+const RESOLVED_STATUSES = new Set(["fixed", "cancelled", "canceled"]);
+
+function isResolvedStatus(status = "") {
+    return RESOLVED_STATUSES.has(String(status).trim().toLowerCase());
+}
+
+function extractAssetNameFromTicket(ticket) {
+    const explicit = String(
+        ticket.affectedAssetName || ticket.assetName || ticket.asset || ""
+    ).trim().toLowerCase();
+    if (explicit) return explicit;
+
+    const title = String(ticket.title || "").trim().toLowerCase();
+    if (!title) return "";
+
+    return title
+        .replace(/^\s*\d+\s*x?\s*/i, "")
+        .replace(/^(broken|damaged|cracked|leaking|missing)\s+/i, "")
+        .trim();
+}
+
+function findMatchingRoomAsset(assets, ticket) {
+    if (ticket.affectedAssetId) {
+        const byId = assets.find((a) => String(a.id) === String(ticket.affectedAssetId));
+        if (byId) return byId;
+    }
+
+    const targetRoomKey = buildRoomLookupKey(
+        ticket.affectedBuilding || ticket.building || "",
+        ticket.affectedRoom || ticket.room || ticket.location || ""
+    );
+    const targetName = extractAssetNameFromTicket(ticket);
+
+    return assets.find((a) => {
+        if (a.archived) return false;
+        const aRoomKey = buildRoomLookupKey(a.building || "", a.room || a.location || "");
+        const aName = String(a.name || a.assetName || "").trim().toLowerCase();
+        if (aRoomKey !== targetRoomKey) return false;
+        if (!targetName) return true;
+        return aName === targetName || aName.includes(targetName) || targetName.includes(aName);
+    });
+}
+
+function applyTicketDeduction(assets, ticket, qtyToDeduct) {
+    const asset = findMatchingRoomAsset(assets, ticket);
+    if (!asset) return { deducted: 0, asset: null };
+
+    const norm = normalizeRoomAsset(asset);
+    const qty = Math.max(1, Number(qtyToDeduct) || 1);
+    const actualDeduct = Math.min(qty, norm.available);
+
+    norm.available = Math.max(0, norm.available - actualDeduct);
+    norm.working = norm.available;
+    norm.qty = norm.available;
+    norm.broken = norm.broken + actualDeduct;
+
+    Object.assign(asset, norm);
+    ticket.affectedAssetId = asset.id;
+    ticket.deductedQty = (Number(ticket.deductedQty) || 0) + actualDeduct;
+
+    return { deducted: actualDeduct, asset };
+}
+
+function restoreTicketDeduction(assets, ticket) {
+    const pendingRestore = Number(ticket.deductedQty) || 0;
+    const asset = findMatchingRoomAsset(assets, ticket);
+
+    if (!asset) {
+        ticket.deductedQty = 0;
+        return { restored: 0, asset: null };
+    }
+
+    const norm = normalizeRoomAsset(asset);
+    const qtyToRestore = pendingRestore > 0
+        ? pendingRestore
+        : parseReportQuantity(`${ticket.title || ""} ${ticket.description || ""}`, ticket.qty);
+    const restoreAmount = Math.min(qtyToRestore, norm.broken);
+
+    if (restoreAmount <= 0) {
+        ticket.deductedQty = 0;
+        return { restored: 0, asset };
+    }
+
+    norm.broken = Math.max(0, norm.broken - restoreAmount);
+    norm.available = norm.available + restoreAmount;
+    norm.working = norm.available;
+    norm.qty = norm.available;
+
+    Object.assign(asset, norm);
+    ticket.deductedQty = 0;
+
+    return { restored: restoreAmount, asset };
+}
+
+function handleTicketLifecycle(assets, ticket, { isNew = false, previousStatus = "", nextStatus = "" } = {}) {
+    const currentStatus = nextStatus || ticket.status || "Open";
+    const textContext = `${ticket.title || ""} ${ticket.description || ticket.details || ticket.issue || ""}`.trim();
+
+    if (isNew) {
+        if (!isResolvedStatus(currentStatus) && (Number(ticket.deductedQty) || 0) === 0) {
+            const qty = parseReportQuantity(textContext, ticket.qty);
+            applyTicketDeduction(assets, ticket, qty);
+        }
+        return ticket;
+    }
+
+    const wasResolved = isResolvedStatus(previousStatus);
+    const nowResolved = isResolvedStatus(currentStatus);
+
+    if (!wasResolved && nowResolved) {
+        restoreTicketDeduction(assets, ticket);
+    } else if (wasResolved && !nowResolved && (Number(ticket.deductedQty) || 0) === 0) {
+        const qty = parseReportQuantity(textContext, ticket.qty);
+        applyTicketDeduction(assets, ticket, qty);
+    }
+
+    return ticket;
+}
+
+function syncBrokenColumnVisibility(tableEl) {
+    if (!tableEl) return;
+
+    const rows = Array.from(tableEl.querySelectorAll("tbody tr"));
+    const visibleRows = rows.filter((tr) => {
+        if (tr.hidden || tr.style.display === "none") return false;
+        const computed = window.getComputedStyle(tr);
+        return computed.display !== "none" && computed.visibility !== "hidden";
+    });
+
+    const hasAnyBroken = visibleRows.some((tr) => {
+        const cell = tr.querySelector(".col-broken[data-broken], td.col-broken");
+        if (!cell) return false;
+        const count = cell.dataset.broken !== undefined
+            ? Number(cell.dataset.broken)
+            : Number(cell.textContent.trim());
+        return Number.isFinite(count) && count > 0;
+    });
+
+    tableEl.querySelectorAll(".col-broken").forEach((el) => {
+        el.classList.toggle("is-hidden-col", !hasAnyBroken);
+    });
+}
+
 Tickets.setStatus = (id, s) => {
     const msg = { Fixed: "Marked as fixed", "In progress": "Work started", Pending: "Reopened (back to pending)" }[s];
-    Tickets.patch(id, { status: s, fixedAt: s === "Fixed" ? Date.now() : null }, msg);
+    const allTickets = Tickets.rawAll();
+    const existing = allTickets.find((x) => x.id === id);
+    const prevStatus = existing ? existing.status : "";
+    let qtyDelta = 0;
+    let affectedId = existing?.affectedAssetId || null;
+    let nextDeductedQty = Number(existing?.deductedQty) || 0;
+
+    mutateRoomAssets((raw) => {
+        if (!existing) return false;
+        const beforeDeducted = Number(existing.deductedQty) || 0;
+        const copy = { ...existing, status: s };
+        handleTicketLifecycle(raw, copy, { isNew: false, previousStatus: prevStatus, nextStatus: s });
+        affectedId = copy.affectedAssetId || affectedId;
+        nextDeductedQty = Number(copy.deductedQty) || 0;
+        qtyDelta = nextDeductedQty - beforeDeducted;
+        return qtyDelta !== 0;
+    });
+
+    Tickets.patch(id, {
+        status: s,
+        fixedAt: s === "Fixed" ? Date.now() : null,
+        affectedAssetId: affectedId,
+        deductedQty: nextDeductedQty
+    }, msg);
+
+    if (qtyDelta !== 0 && affectedId) {
+        const asset = RoomAssets.rawAll().find((a) => a.id === affectedId) || null;
+        if (asset) {
+            const absQty = Math.abs(qtyDelta);
+            const unitTxt = asset.unit || "pcs";
+            const logText = qtyDelta < 0
+                ? `${asset.id} (${asset.name}) - Restored ${absQty} ${unitTxt} to available stock (${id} -> ${s})`
+                : `${asset.id} (${asset.name}) - Re-deducted ${absQty} ${unitTxt} as broken (${id} -> ${s})`;
+            Log.add({ kind: "room_asset", ref: asset.id, text: logText }, "admin_office");
+        }
+        window.dispatchEvent(new Event("storage"));
+    }
 };
+
 /* timeline helpers */
 const eventsOf = o => o.events && o.events.length ? o.events : [{ ts: o.createdAt, text: "Created" }];
 const tlItems = o => eventsOf(o).map(v => `<li><div>${esc(v.text)}</div><div class="when">${fmtT(v.ts)}</div></li>`).join("");
@@ -375,6 +636,15 @@ function populateAssigneeSelect() {
     sel.innerHTML = `<option value="">Unassigned</option>` + labels.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
 }
 
+const mutateRoomAssets = (mutator) => {
+    const raw = RoomAssets.rawAll();
+    const changed = mutator(raw);
+    if (changed) {
+        localStorage.setItem("fixit_room_assets", JSON.stringify(raw));
+    }
+    return raw;
+};
+
 /* ---------- Shared: report form + modals ---------- */
 function initReportForm(afterSave) {
     const form = document.getElementById("ticketForm");
@@ -382,88 +652,165 @@ function initReportForm(afterSave) {
     if (!form || !rm) return;
     let openDoneAfterHide = false;
 
-    rm.addEventListener("hidden.bs.modal", () => {
-        const shouldOpenDone = openDoneAfterHide;
-        openDoneAfterHide = false;
-        form.reset();
-        form.classList.remove("was-validated");
-        syncId();
-        Photos.clear();
-        if (shouldOpenDone && $("doneModal")) {
-            bootstrap.Modal.getOrCreateInstance("#doneModal").show();
-        }
-    });
-
-    form.addEventListener("submit", async e => {
-        e.preventDefault();
-        if (!form.checkValidity()) { form.classList.add("was-validated"); return; }
-        const d = Object.fromEntries(new FormData(form));
-        const photoIds = await Photos.saveAll();
-        const source = currentPortalSource();
-        const assignee = source === "famo" ? (d.assignee || "").trim() : "";
-        const status = source === "famo" && assignee && (!d.status || d.status === "Pending")
-            ? "In progress"
-            : (d.status || "Pending");
-        const baseNote = d.role
-            ? `Reported by ${(d.reporter || "").trim()} (${d.role})`
-            : `Logged by ${(d.reporter || "").trim()}${d.via ? " - found by " + d.via.toLowerCase() : ""}${d.onBehalf && d.onBehalf.trim() ? ", reported by " + d.onBehalf.trim() : ""}`;
-        const note = assignee ? `${baseNote} · Assigned to ${assignee}` : baseNote;
-        const t = Store.add({
-            source,
-            title: d.title.trim(),
-            building: d.building,
-            location: d.location.trim(),
-            category: d.category,
-            urgency: d.urgency,
-            description: d.description.trim(),
-            role: d.role || "Office",
-            reporter: (d.reporter || "").trim() || (source === "admin_office" ? "Admin Office" : "Maintenance office"),
-            idNo: (d.idNo || "").trim(),
-            via: d.via || "",
-            status,
-            assignee,
-            fixedAt: null,
-            photos: photoIds,
-            onBehalf: (d.onBehalf || "").trim(),
-            reporterUser: sessionStorage.getItem("fixit_admin_session") || ""
-        }, note);
-        if (d.role) localStorage.setItem("fixit_me", JSON.stringify({ name: (d.reporter || "").trim(), idNo: (d.idNo || "").trim() }));
-        if ($("lastId")) $("lastId").textContent = t.id;
-        if ($("lastName")) $("lastName").textContent = t.reporter.split(" ")[0];
-        if ($("lastTitle")) $("lastTitle").textContent = t.title;
-        if ($("lastPlace")) $("lastPlace").textContent = t.building + " - " + t.location;
-        if ($("lastStatus")) $("lastStatus").innerHTML = badge(t.status);
-        if ($("copyId")) $("copyId").textContent = "Copy";
-        afterSave();
-        openDoneAfterHide = true;
-        bootstrap.Modal.getOrCreateInstance(rm).hide();
-    });
     const syncId = bindRole("role", "idWrap", "idNo");
-    rm.addEventListener("show.bs.modal", () => {
-        openDoneAfterHide = false;
+
+    const configureModalIdentity = () => {
         populateAssigneeSelect();
-        const lock = el => { el.setAttribute("aria-readonly", "true"); el.tabIndex = -1; el.classList.add("locked"); if (el.tagName !== "SELECT") el.readOnly = true; };
+        const isOfficePortal = currentPortalSource() === "admin_office" || currentPortalSource() === "famo";
+        const lock = el => {
+            el.setAttribute("aria-readonly", "true");
+            el.tabIndex = -1;
+            el.classList.add("locked");
+            if (el.tagName !== "SELECT") el.readOnly = true;
+        };
+
+        if (isOfficePortal) {
+            if ($("role")) $("role").required = false;
+            if ($("idNo")) {
+                $("idNo").required = false;
+                $("idNo").value = "";
+            }
+            const name = (sessionStorage.getItem("fixit_admin_name") || "").trim()
+                || (currentPortalSource() === "admin_office" ? "Admin Office" : "Maintenance office");
+            const sub = currentPortalSource() === "admin_office"
+                ? "Admin Office"
+                : "Facility Management Office";
+            if ($("reporter")) {
+                $("reporter").required = true;
+                $("reporter").value = name;
+                lock($("reporter"));
+            }
+            fillChip("whoChip", name, sub);
+            return;
+        }
+
         if ($("role")) {
-            const u = currentUser(); if (!u) return;
-            $("role").value = u.role; $("role").dispatchEvent(new Event("change"));
-            $("reporter").value = u.name; $("idNo").value = u.idNo;
+            const u = currentUser();
+            if (!u) return;
+            $("role").value = u.role;
+            $("role").dispatchEvent(new Event("change"));
+            $("reporter").value = u.name;
+            $("idNo").value = u.idNo;
             [$("role"), $("reporter"), $("idNo")].forEach(lock);
             fillChip("whoChip", u.name, `${u.role} \u00b7 ${u.idNo}`);
         } else if ($("reporter")) {
             const n = sessionStorage.getItem("fixit_admin_name");
             const sub = currentPortalSource() === "admin_office" ? "Admin Office" : "Facility Management Office";
-            if (n) { $("reporter").value = n; lock($("reporter")); fillChip("whoChip", n, sub); }
+            if (n) {
+                $("reporter").value = n;
+                lock($("reporter"));
+                fillChip("whoChip", n, sub);
+            }
         }
-    });
-    Photos.init();
-    if ($("copyId")) {
-        $("copyId").addEventListener("click", async e => {
-            const id = $("lastId") ? $("lastId").textContent : "";
-            try { await navigator.clipboard.writeText(id); e.target.textContent = "Copied"; }
-            catch { e.target.textContent = "Press Ctrl+C"; }
+    };
+
+    if (!rm.dataset.reportFormBound) {
+        rm.dataset.reportFormBound = "1";
+
+        rm.addEventListener("hidden.bs.modal", () => {
+            const shouldOpenDone = openDoneAfterHide;
+            openDoneAfterHide = false;
+            form.reset();
+            form.classList.remove("was-validated");
+            syncId();
+            configureModalIdentity();
+            Photos.clear();
+            if (shouldOpenDone && $("doneModal")) {
+                bootstrap.Modal.getOrCreateInstance("#doneModal").show();
+            }
         });
+
+        form.addEventListener("submit", async e => {
+            e.preventDefault();
+            configureModalIdentity();
+            if (!form.checkValidity()) { form.classList.add("was-validated"); return; }
+            const d = Object.fromEntries(new FormData(form));
+            const photoIds = await Photos.saveAll();
+            const source = currentPortalSource();
+            const isOfficePortal = source === "admin_office" || source === "famo";
+            const assignee = source === "famo" ? (d.assignee || "").trim() : "";
+            const status = source === "famo" && assignee && (!d.status || d.status === "Pending")
+                ? "In progress"
+                : (d.status || "Pending");
+            const reporterName = (d.reporter || "").trim()
+                || (sessionStorage.getItem("fixit_admin_name") || "").trim()
+                || (source === "admin_office" ? "Admin Office" : "Maintenance office");
+            const baseNote = !isOfficePortal && d.role
+                ? `Reported by ${reporterName} (${d.role})`
+                : `Logged by ${reporterName}${d.via ? " - found by " + d.via.toLowerCase() : ""}${d.onBehalf && d.onBehalf.trim() ? ", reported by " + d.onBehalf.trim() : ""}`;
+            const note = assignee ? `${baseNote} · Assigned to ${assignee}` : baseNote;
+
+            const t = Store.add({
+                source,
+                title: (d.title || "").trim(),
+                building: (d.building || "").trim(),
+                location: (d.location || "").trim(),
+                category: d.category || "Other",
+                urgency: d.urgency || "Medium",
+                description: (d.description || "").trim(),
+                role: isOfficePortal ? "Office" : (d.role || "Student"),
+                reporter: reporterName,
+                idNo: isOfficePortal ? "" : (d.idNo || "").trim(),
+                via: d.via || "",
+                status,
+                assignee,
+                fixedAt: null,
+                photos: photoIds,
+                onBehalf: (d.onBehalf || "").trim(),
+                reporterUser: sessionStorage.getItem("fixit_admin_session") || ""
+            }, note);
+
+            if (!isResolvedStatus(t.status)) {
+                const qty = parseReportQuantity(`${t.title} ${t.description}`, d.qty);
+                let deductionResult = { deducted: 0, asset: null };
+                mutateRoomAssets((raw) => {
+                    deductionResult = applyTicketDeduction(raw, t, qty);
+                    return deductionResult.deducted > 0;
+                });
+                if (deductionResult.deducted > 0 && deductionResult.asset) {
+                    const updatedTickets = Store.rawAll().map((x) =>
+                        x.id === t.id
+                            ? { ...x, affectedAssetId: t.affectedAssetId, deductedQty: t.deductedQty }
+                            : x
+                    );
+                    localStorage.setItem("fixit_tickets", JSON.stringify(updatedTickets));
+                    Log.add({
+                        kind: "room_asset",
+                        ref: deductionResult.asset.id,
+                        text: `${deductionResult.asset.id} (${deductionResult.asset.name}) - Deducted ${deductionResult.deducted} ${deductionResult.asset.unit || "pcs"} as broken from report ${t.id}`
+                    }, "admin_office");
+                    window.dispatchEvent(new Event("storage"));
+                }
+            }
+
+            if (!isOfficePortal && d.role) {
+                localStorage.setItem("fixit_me", JSON.stringify({ name: reporterName, idNo: (d.idNo || "").trim() }));
+            }
+            if ($("lastId")) $("lastId").textContent = t.id;
+            if ($("lastName")) $("lastName").textContent = reporterName.split(" ")[0];
+            if ($("lastTitle")) $("lastTitle").textContent = t.title;
+            if ($("lastPlace")) $("lastPlace").textContent = t.building + " - " + t.location;
+            if ($("lastStatus")) $("lastStatus").innerHTML = badge(t.status);
+            if ($("copyId")) $("copyId").textContent = "Copy";
+            if (typeof window.renderTickets === "function") window.renderTickets();
+            openDoneAfterHide = true;
+            bootstrap.Modal.getOrCreateInstance(rm).hide();
+        });
+
+        rm.addEventListener("show.bs.modal", () => {
+            openDoneAfterHide = false;
+            configureModalIdentity();
+        });
+        Photos.init();
+        if ($("copyId")) {
+            $("copyId").addEventListener("click", async e => {
+                const id = $("lastId") ? $("lastId").textContent : "";
+                try { await navigator.clipboard.writeText(id); e.target.textContent = "Copied"; }
+                catch { e.target.textContent = "Press Ctrl+C"; }
+            });
+        }
+        rm.addEventListener("shown.bs.modal", () => { if ($("title")) $("title").focus(); });
     }
-    rm.addEventListener("shown.bs.modal", () => { if ($("title")) $("title").focus(); });
 }
 
 /* ---------- Student page ---------- */
@@ -543,27 +890,53 @@ function initStudent() {
             ));
             if (!t || t.status === "Fixed") return;
 
-            const doCancel = () => {
+            const finalizeCancel = reason => {
+                let restoredInfo = null;
+                mutateRoomAssets(raw => {
+                    const copy = { ...t };
+                    const res = restoreTicketDeduction(raw, copy);
+                    if (res.restored > 0 && res.asset) {
+                        restoredInfo = { restored: res.restored, asset: res.asset };
+                        return true;
+                    }
+                    return false;
+                });
+                if (restoredInfo && restoredInfo.asset) {
+                    Log.add({
+                        kind: "room_asset",
+                        ref: restoredInfo.asset.id,
+                        text: `${restoredInfo.asset.id} (${restoredInfo.asset.name}) - Restored ${restoredInfo.restored} ${restoredInfo.asset.unit || "pcs"} after cancelling ${id}`
+                    }, "admin_office");
+                }
                 (t.photos || []).forEach(p => {
                     revokePhotoUrl(p);
                     PhotoDB.remove(p).catch(() => { });
                 });
-                Store.remove(id, `Cancelled by ${u.name}`);
+                const note = reason
+                    ? `Cancelled by ${u.name}: ${reason}`
+                    : `Cancelled by ${u.name}`;
+                Store.remove(id, note);
                 toast(`${id} cancelled`);
                 render();
                 window.dispatchEvent(new Event("storage"));
             };
 
-            if (typeof openConfirmDelete === "function" && $("confirmDelModal")) {
+            if ($("cancelReportModal") && typeof openCancelReportModal === "function") {
+                openCancelReportModal({
+                    ticket: t,
+                    actorLabel: `Requested by ${u.name}`,
+                    onConfirm: finalizeCancel
+                });
+            } else if (typeof openConfirmDelete === "function" && $("confirmDelModal")) {
                 openConfirmDelete({
                     title: `Cancel report ${id}?`,
                     item: `${id} - ${t.title}`,
                     desc: "This removes your open damage report and records the cancellation in the activity log.",
                     btnText: "Cancel report",
-                    onConfirm: doCancel
+                    onConfirm: () => finalizeCancel("")
                 });
             } else {
-                doCancel();
+                finalizeCancel("");
             }
         });
     }
@@ -795,26 +1168,37 @@ function applyAdminTabVisibility() {
 function initAdmin() {
     const isOffice = document.body.dataset.page === "admin_office";
     const body = isOffice
-        ? (document.getElementById("aoDmgRows") || document.getElementById("rows"))
-        : document.getElementById("rows");
+        ? (document.getElementById("aoDmgRows") || document.getElementById("clDmgRows") || document.getElementById("rows"))
+        : (document.getElementById("rows") || document.getElementById("aoDmgRows") || document.getElementById("clDmgRows"));
     const fixedBodies = isOffice
-        ? [document.getElementById("officeSubFixedRows"), document.getElementById("officeFixedRows")].filter(Boolean)
-        : [document.getElementById("fixedHistRows") || document.getElementById("famoFixedRows")].filter(Boolean);
+        ? [
+            document.getElementById("officeSubFixedRows"),
+            document.getElementById("officeFixedRows"),
+            document.getElementById("clientDamageHistRows")
+        ].filter(Boolean)
+        : [
+            document.getElementById("fixedHistRows"),
+            document.getElementById("famoFixedRows"),
+            document.getElementById("officeSubFixedRows")
+        ].filter(Boolean);
     const fixedSearch = isOffice
-        ? (document.getElementById("aoFixedHistSearch") || document.getElementById("fixedHistSearch"))
-        : document.getElementById("fixedHistSearch");
+        ? (document.getElementById("aoFixedHistSearch") || document.getElementById("clientHistSearch") || document.getElementById("fixedHistSearch"))
+        : (document.getElementById("fixedHistSearch") || document.getElementById("aoFixedHistSearch"));
     const fStatus = isOffice
-        ? (document.getElementById("aoDmgStatus") || document.getElementById("fStatus"))
-        : document.getElementById("fStatus");
+        ? (document.getElementById("aoDmgStatus") || document.getElementById("clDmgStatus") || document.getElementById("fStatus"))
+        : (document.getElementById("fStatus") || document.getElementById("aoDmgStatus") || document.getElementById("clDmgStatus"));
     const fUrg = isOffice
-        ? (document.getElementById("aoDmgUrg") || document.getElementById("fUrg"))
-        : document.getElementById("fUrg");
+        ? (document.getElementById("aoDmgUrg") || document.getElementById("clFUrg") || document.getElementById("fUrg"))
+        : (document.getElementById("fUrg") || document.getElementById("aoDmgUrg") || document.getElementById("clFUrg"));
     const search = isOffice
-        ? (document.getElementById("aoDmgSearch") || document.getElementById("search"))
-        : document.getElementById("search");
+        ? (document.getElementById("aoDmgSearch") || document.getElementById("clDmgSearch") || document.getElementById("search"))
+        : (document.getElementById("search") || document.getElementById("aoDmgSearch") || document.getElementById("clDmgSearch"));
 
     if (!body || !fStatus || !fUrg || !search) {
         window.renderTickets = () => { };
+        initReportForm(() => {
+            if (typeof window.renderTickets === "function") window.renderTickets();
+        });
         return;
     }
 
@@ -870,8 +1254,10 @@ function initAdmin() {
             if ($("cTotal")) $("cTotal").textContent = mine.length;
             if ($("cOpen")) $("cOpen").textContent = openList.length;
             if ($("cFixed")) $("cFixed").textContent = fixedList.length;
+            if ($("clTotal")) $("clTotal").textContent = mine.length;
+            if ($("clOpen")) $("clOpen").textContent = openList.length;
+            if ($("clFixed")) $("clFixed").textContent = fixedList.length;
 
-            // Only unfixed ("Pending" / "In progress") reports stay in the reported damages tab
             const effectiveStatus = fStatus.value === "Fixed" ? "" : fStatus.value;
             const filteredOpen = openList.filter(t =>
                 (!effectiveStatus || t.status === effectiveStatus) &&
@@ -906,7 +1292,6 @@ function initAdmin() {
             return;
         }
 
-        // FAMO sees every damage report and fixed damage across all portals
         const openTickets = baseAll.filter(t => t.status !== "Fixed");
         const fixedTickets = baseAll.filter(t => t.status === "Fixed");
 
@@ -965,36 +1350,94 @@ function initAdmin() {
             if (act === "cancel-report") {
                 const t = Store.all().find(x => x.id === id);
                 if (!t || t.status === "Fixed" || !isOfficeTicket(t)) return;
-                openConfirmDelete({
-                    title: `Cancel report ${id}?`,
-                    item: `${id} - ${t.title}`,
-                    desc: "This removes an open report logged in error and records the cancellation in the activity log.",
-                    btnText: "Cancel report",
-                    onConfirm: () => {
-                        (t.photos || []).forEach(p => {
-                            revokePhotoUrl(p);
-                            PhotoDB.remove(p).catch(() => { });
-                        });
-                        Store.remove(id, "Cancelled accidental report");
-                        toast(`${id} cancelled`);
-                        render();
-                        window.dispatchEvent(new Event("storage"));
+
+                const finalizeOfficeCancel = reason => {
+                    let restoredInfo = null;
+                    mutateRoomAssets(raw => {
+                        const before = Number(t.deductedQty) || 0;
+                        const copy = { ...t };
+                        const res = restoreTicketDeduction(raw, copy);
+                        if (res.restored > 0 && before > 0) {
+                            restoredInfo = { restored: res.restored, asset: res.asset };
+                            return true;
+                        }
+                        return false;
+                    });
+                    if (restoredInfo && restoredInfo.asset) {
+                        Log.add({
+                            kind: "room_asset",
+                            ref: restoredInfo.asset.id,
+                            text: `${restoredInfo.asset.id} (${restoredInfo.asset.name}) - Restored ${restoredInfo.restored} ${restoredInfo.asset.unit || "pcs"} after cancelling ${id}`
+                        }, "admin_office");
                     }
-                });
+                    (t.photos || []).forEach(p => {
+                        revokePhotoUrl(p);
+                        PhotoDB.remove(p).catch(() => { });
+                    });
+                    const note = reason
+                        ? `Cancelled accidental report: ${reason}`
+                        : "Cancelled accidental report";
+                    Store.remove(id, note);
+                    toast(`${id} cancelled`);
+                    render();
+                    window.dispatchEvent(new Event("storage"));
+                };
+
+                if ($("cancelReportModal") && typeof openCancelReportModal === "function") {
+                    openCancelReportModal({
+                        ticket: t,
+                        actorLabel: `Logged by ${t.reporter || "Admin Office"}`,
+                        onConfirm: finalizeOfficeCancel
+                    });
+                } else {
+                    openConfirmDelete({
+                        title: `Cancel report ${id}?`,
+                        item: `${id} - ${t.title}`,
+                        desc: "This removes an open report logged in error and records the cancellation in the activity log.",
+                        btnText: "Cancel report",
+                        onConfirm: () => finalizeOfficeCancel("")
+                    });
+                }
             }
             return;
         }
         if (act === "assign") { openAssign(id); return; }
         if (act === "delete") {
+            const targetTicket = Store.all().find(x => x.id === id);
             openConfirmDelete({
                 title: `Archive report ${id}?`,
                 item: `${id}`,
                 desc: "You can restore it anytime from the History tab.",
                 btnText: "Archive report",
                 onConfirm: () => {
-                    Store.patch(id, { archived: true, archivedAt: Date.now() }, "Archived");
+                    let affectedId = targetTicket?.affectedAssetId || null;
+                    let nextDeducted = Number(targetTicket?.deductedQty) || 0;
+                    if (targetTicket && !isResolvedStatus(targetTicket.status)) {
+                        mutateRoomAssets(raw => {
+                            const copy = { ...targetTicket };
+                            const res = restoreTicketDeduction(raw, copy);
+                            if (res.restored > 0 && res.asset) {
+                                affectedId = copy.affectedAssetId || res.asset.id;
+                                nextDeducted = Number(copy.deductedQty) || 0;
+                                Log.add({
+                                    kind: "room_asset",
+                                    ref: res.asset.id,
+                                    text: `${res.asset.id} (${res.asset.name}) - Restored ${res.restored} ${res.asset.unit || "pcs"} when archiving ${id}`
+                                }, "admin_office");
+                                return true;
+                            }
+                            return false;
+                        });
+                    }
+                    Store.patch(id, {
+                        archived: true,
+                        archivedAt: Date.now(),
+                        affectedAssetId: affectedId,
+                        deductedQty: nextDeducted
+                    }, "Archived");
                     toast(`${id} archived`);
                     render();
+                    window.dispatchEvent(new Event("storage"));
                 }
             });
             return;
@@ -1053,6 +1496,52 @@ function openConfirmDelete({ title, item, desc, btnText, onConfirm }) {
     $("cfmDelBtn").textContent = btnText || "Delete";
     pendingConfirmAction = onConfirm;
     bootstrap.Modal.getOrCreateInstance("#confirmDelModal").show();
+}
+
+let pendingCancelReport = null;
+function initCancelReportModal() {
+    const modalEl = $("cancelReportModal");
+    const form = $("cancelReportForm");
+    const preset = $("cancelRepPreset");
+    const reasonInput = $("cancelRepReason");
+    if (!modalEl || !form) return;
+
+    if (preset && reasonInput && !preset.dataset.bound) {
+        preset.dataset.bound = "1";
+        preset.addEventListener("change", () => {
+            if (preset.value) reasonInput.value = preset.value;
+        });
+    }
+
+    if (!form.dataset.bound) {
+        form.dataset.bound = "1";
+        form.addEventListener("submit", e => {
+            e.preventDefault();
+            const fn = pendingCancelReport;
+            const reason = reasonInput ? reasonInput.value.trim() : "";
+            pendingCancelReport = null;
+            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            if (typeof fn === "function") fn(reason);
+        });
+    }
+}
+
+function openCancelReportModal({ ticket, actorLabel, onConfirm }) {
+    if (!$("cancelReportModal") || !ticket) {
+        if (typeof onConfirm === "function") onConfirm("");
+        return;
+    }
+    if ($("cancelRepId")) $("cancelRepId").value = ticket.id;
+    if ($("cancelRepT")) $("cancelRepT").textContent = `Cancel report ${ticket.id}?`;
+    if ($("cancelRepItem")) $("cancelRepItem").textContent = `${ticket.id} - ${ticket.title}`;
+    if ($("cancelRepMeta")) {
+        const place = [ticket.building, ticket.location].filter(Boolean).join(" - ");
+        $("cancelRepMeta").textContent = `${place}${actorLabel ? ` · ${actorLabel}` : ""}`;
+    }
+    if ($("cancelRepPreset")) $("cancelRepPreset").value = "";
+    if ($("cancelRepReason")) $("cancelRepReason").value = "";
+    pendingCancelReport = onConfirm;
+    bootstrap.Modal.getOrCreateInstance("#cancelReportModal").show();
 }
 
 function initAdminExtras() {
@@ -1343,11 +1832,14 @@ function initAdminExtras() {
         monitoringRoomArch = !!arch;
         const sample = allInRoom[0];
         const title = roomLabelOf(sample);
-        const totalQty = allInRoom.reduce((sum, x) => sum + (Number(x.qty) || 0), 0);
+        const normalizedRoom = allInRoom.map(normalizeRoomAsset);
+        const totalQty = normalizedRoom.reduce((sum, x) => sum + (Number(x.available) || 0), 0);
+        const totalBroken = normalizedRoom.reduce((sum, x) => sum + (Number(x.broken) || 0), 0);
 
         if ($("roomMonitorTitle")) $("roomMonitorTitle").textContent = title;
         if ($("roomMonitorSub")) {
-            $("roomMonitorSub").textContent = `${allInRoom.length} ${allInRoom.length === 1 ? "asset" : "assets"} · ${totalQty} total units`;
+            const brokenSuffix = totalBroken > 0 ? ` · ${totalBroken} broken` : "";
+            $("roomMonitorSub").textContent = `${allInRoom.length} ${allInRoom.length === 1 ? "asset" : "assets"} · ${totalQty} available${brokenSuffix}`;
         }
         if ($("roomMonitorEditBtn")) $("roomMonitorEditBtn").classList.toggle("d-none", arch);
         if ($("roomMonitorAddBtn")) $("roomMonitorAddBtn").classList.toggle("d-none", arch);
@@ -1361,29 +1853,33 @@ function initAdminExtras() {
         }
 
         const q = ($("rmMonitorSearch") ? $("rmMonitorSearch").value : "").trim().toLowerCase();
-        const filtered = allInRoom.filter(a =>
+        const filtered = normalizedRoom.filter(a =>
             !q || (`${a.id || ""} ${a.tag || ""} ${a.name || ""} ${a.category || ""}`).toLowerCase().includes(q)
         );
 
         tbody.innerHTML = filtered.length ? filtered.map(a => {
-            const qNum = Number(a.qty) || 0;
+            const qNum = Number(a.available) || 0;
+            const brokenNum = Number(a.broken) || 0;
             const unitTxt = a.unit || "pcs";
             const actionCell = arch
                 ? `<button type="button" class="btn btn-sm btn-success" data-rmact="restore-one" data-id="${a.id}">Restore</button>
-                   <button type="button" class="btn btn-sm btn-outline-danger" data-rmact="purge-one" data-id="${a.id}">Delete</button>`
+               <button type="button" class="btn btn-sm btn-outline-danger" data-rmact="purge-one" data-id="${a.id}">Delete</button>`
                 : `${qNum > 1 ? `<button type="button" class="btn btn-sm btn-outline-warning" data-rmact="archive-one-unit" data-id="${a.id}" title="Archive 1 ${esc(unitTxt)}">-1 ${esc(unitTxt)}</button>` : ""}
-                   <button type="button" class="btn btn-sm btn-outline-danger" data-rmact="del-one" data-id="${a.id}">Remove</button>`;
+               <button type="button" class="btn btn-sm btn-outline-danger" data-rmact="del-one" data-id="${a.id}">Remove</button>`;
 
             return `<tr>
-              <td><span class="tid">${esc(a.tag || a.id)}</span></td>
-              <td class="fw-semibold">${esc(a.name)}</td>
-              <td class="small text-secondary">${esc(a.category || "Other")}</td>
-              <td class="fw-semibold">${qNum} <span class="small text-secondary fw-normal">${esc(unitTxt)}</span></td>
-              <td class="small text-secondary">${fmt(arch ? (a.archivedAt || a.updatedAt) : a.updatedAt)}</td>
-              <td class="text-end text-nowrap">${actionCell}</td>
-            </tr>`;
+          <td><span class="tid">${esc(a.tag || a.id)}</span></td>
+          <td class="fw-semibold">${esc(a.name)}</td>
+          <td class="small text-secondary">${esc(a.category || "Other")}</td>
+          <td class="fw-semibold">${qNum} <span class="small text-secondary fw-normal">${esc(unitTxt)}</span></td>
+          <td class="col-broken fw-semibold text-danger" data-broken="${brokenNum}">${brokenNum} <span class="small text-secondary fw-normal">${esc(unitTxt)}</span></td>
+          <td class="small text-secondary">${fmt(arch ? (a.archivedAt || a.updatedAt) : a.updatedAt)}</td>
+          <td class="text-end text-nowrap">${actionCell}</td>
+        </tr>`;
         }).join("")
-            : `<tr><td colspan="6" class="empty">No assets in this room match your search.</td></tr>`;
+            : `<tr><td colspan="7" class="empty">No assets in this room match your search.</td></tr>`;
+
+        syncBrokenColumnVisibility(tbody.closest("table"));
 
         if (overview) overview.classList.add("d-none");
         panel.classList.remove("d-none");
@@ -2227,11 +2723,38 @@ function initAdminExtras() {
             const { act, k, id } = b.dataset;
             const c = k === "ticket" ? Tickets : (k === "room" ? roomStore() : invStore());
             if (act === "restore") {
-                c.patch(id, { archived: false, archivedAt: null }, "Restored from archive");
+                if (k === "ticket") {
+                    const t = Tickets.all().find(x => x.id === id);
+                    let nextDeducted = Number(t?.deductedQty) || 0;
+                    let affectedId = t?.affectedAssetId || null;
+                    if (t) {
+                        mutateRoomAssets(raw => {
+                            const before = Number(t.deductedQty) || 0;
+                            const copy = { ...t, archived: false, archivedAt: null };
+                            handleTicketLifecycle(raw, copy, {
+                                isNew: false,
+                                previousStatus: isResolvedStatus(t.status) ? t.status : "Fixed",
+                                nextStatus: t.status
+                            });
+                            nextDeducted = Number(copy.deductedQty) || 0;
+                            affectedId = copy.affectedAssetId || affectedId;
+                            return nextDeducted !== before;
+                        });
+                    }
+                    c.patch(id, {
+                        archived: false,
+                        archivedAt: null,
+                        affectedAssetId: affectedId,
+                        deductedQty: nextDeducted
+                    }, "Restored from archive");
+                } else {
+                    c.patch(id, { archived: false, archivedAt: null }, "Restored from archive");
+                }
                 toast(`${id} restored`);
                 renderAll();
                 refreshTickets();
                 refreshRoomMonitorIfOpen();
+                window.dispatchEvent(new Event("storage"));
             } else {
                 openConfirmDelete({
                     title: `Delete ${id} forever?`,
@@ -3250,7 +3773,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const isAdminPage = p === "admin" || p === "famo" || p === "admin_office";
     const defaultTab = p === "student" ? "#tabCatalog" : (p === "admin_office" ? "#tabAssets" : "#tabClean");
     updateMobileHead(defaultTab);
-    if (p === "student") { initAuth(); initStudent(); initBorrowClient(); initSheets(); initHero(); }
+    if (p === "student") {
+        initAuth();
+        initStudent();
+        initBorrowClient();
+        initSheets();
+        initHero();
+        if (typeof initCancelReportModal === "function") initCancelReportModal();
+    }
     if (isAdminPage) {
         initAdminAuth();
         initAdmin();
@@ -3258,6 +3788,7 @@ document.addEventListener("DOMContentLoaded", () => {
         initQRIntegration();
         applyAdminTabVisibility();
         initAdminSidebarAndAvatars();
+        if (typeof initCancelReportModal === "function") initCancelReportModal();
 
         const currentActiveTab =
             document.querySelector("#adminTabs .nav-link.active")?.getAttribute("data-bs-target") || defaultTab;
