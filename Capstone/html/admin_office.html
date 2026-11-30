@@ -17,7 +17,7 @@
         <div class="container d-flex flex-wrap align-items-center justify-content-between py-3">
             <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><span
                     class="brand-text">CampusCare<small>Admin console &bull; Admin Office</small></span></div>
-            <nav class="nav align-items-center">
+            <nav class="nav align-items-center gap-2">
                 <button type="button" class="top-profile-pic-btn d-none" id="topProfilePicBtn"
                     aria-label="Profile picture">
                     <span class="user-avatar"></span>
@@ -90,8 +90,6 @@
                                 data-bs-target="#tabTickets" type="button" role="tab">Damage Reports</button></li>
                         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-main-nav
                                 data-bs-target="#tabReports" type="button" role="tab">Reports</button></li>
-                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-main-nav
-                                data-bs-target="#tabHistory" type="button" role="tab">History</button></li>
                     </ul>
                 </div>
 
@@ -280,8 +278,9 @@
                                     <h2 class="ws-title">Inventory</h2>
                                     <span class="ws-role-pill">Admin Office</span>
                                 </div>
-                                <p class="text-secondary small mb-0 mt-1">Track office inventory, equipment stock, and
-                                    storage locations.</p>
+                                <p class="text-secondary small mb-0 mt-1">Track office inventory, equipment stock,
+                                    storage
+                                    locations, and borrow requests.</p>
                             </div>
                             <div class="ws-actions">
                                 <button class="btn btn-outline-secondary btn-sm px-3" type="button"
@@ -291,34 +290,95 @@
                             </div>
                         </div>
 
-                        <div class="ws-toolbar">
-                            <div class="seg" id="invView" role="group" aria-label="Show inventory items"
-                                style="min-width:240px">
-                                <button type="button" class="seg-btn active" data-iv="active" aria-pressed="true">Active
-                                    <span class="text-secondary" id="invCntActive">0</span></button>
-                                <button type="button" class="seg-btn" data-iv="archived" aria-pressed="false">Archived
-                                    <span class="text-secondary" id="invCntArch">0</span></button>
-                            </div>
-                            <div class="d-flex flex-wrap gap-2 align-items-center flex-grow-1 justify-content-md-end">
-                                <input id="invSearch" class="form-control w-auto" style="min-width:250px" type="search"
-                                    placeholder="Search item name, ID, or location..." aria-label="Search inventory">
-                                <select id="invCatFilter" class="form-select w-auto" style="min-width:190px"
-                                    aria-label="Filter by category">
-                                    <option value="">All categories</option>
-                                    <option>Furniture</option>
-                                    <option>Equipment</option>
-                                    <option>Office supplies</option>
-                                    <option>Other</option>
-                                </select>
-                            </div>
-                        </div>
+                        <ul class="nav nav-tabs inventory-subtabs mb-3" id="officeInventorySubtabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="officeInvStockTab" data-bs-toggle="tab"
+                                    data-bs-target="#officeInvStockPane" type="button" role="tab"
+                                    aria-controls="officeInvStockPane" aria-selected="true">Inventory Stock</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="officeInvBorrowTab" data-bs-toggle="tab"
+                                    data-bs-target="#sub-tabBorrowRequests" type="button" role="tab"
+                                    aria-controls="sub-tabBorrowRequests" aria-selected="false">
+                                    Borrow Requests
+                                </button>
+                            </li>
+                        </ul>
 
-                        <div class="ws-table-card">
-                            <div class="table-responsive">
-                                <table class="table table-hover mb-0">
-                                    <thead id="invHead"></thead>
-                                    <tbody id="invRows"></tbody>
-                                </table>
+                        <div class="tab-content" id="officeInventorySubtabContent">
+                            <div class="tab-pane fade show active" id="officeInvStockPane" role="tabpanel"
+                                aria-labelledby="officeInvStockTab">
+                                <div class="ws-toolbar">
+                                    <div class="seg" id="invView" role="group" aria-label="Show inventory items"
+                                        style="min-width:240px">
+                                        <button type="button" class="seg-btn active" data-iv="active"
+                                            aria-pressed="true">Active
+                                            <span class="text-secondary" id="invCntActive">0</span></button>
+                                        <button type="button" class="seg-btn" data-iv="archived"
+                                            aria-pressed="false">Archived
+                                            <span class="text-secondary" id="invCntArch">0</span></button>
+                                    </div>
+                                    <div
+                                        class="d-flex flex-wrap gap-2 align-items-center flex-grow-1 justify-content-md-end">
+                                        <input id="invSearch" class="form-control w-auto" style="min-width:250px"
+                                            type="search" placeholder="Search item name, ID, or location..."
+                                            aria-label="Search inventory">
+                                        <select id="invCatFilter" class="form-select w-auto" style="min-width:190px"
+                                            aria-label="Filter by category">
+                                            <option value="">All categories</option>
+                                            <option>Furniture</option>
+                                            <option>Equipment</option>
+                                            <option>Office supplies</option>
+                                            <option>Other</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="ws-table-card">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0">
+                                            <thead id="invHead"></thead>
+                                            <tbody id="invRows"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="tab-pane fade" id="sub-tabBorrowRequests" role="tabpanel"
+                                aria-labelledby="officeInvBorrowTab">
+                                <div class="ws-toolbar">
+                                    <input id="borrowReqSearch" class="form-control flex-grow-1" style="min-width:220px"
+                                        type="search" placeholder="Search borrower, ID no., or item..."
+                                        aria-label="Search borrow requests">
+                                    <select id="borrowReqStatus" class="form-select w-auto"
+                                        aria-label="Filter borrow requests">
+                                        <option value="">All statuses</option>
+                                        <option value="Pending">Pending</option>
+                                        <option value="Approved by FAMO">Approved by FAMO</option>
+                                        <option value="Borrowed">Borrowed</option>
+                                        <option value="Returned">Returned</option>
+                                        <option value="Rejected">Rejected</option>
+                                        <option value="Cancelled">Cancelled</option>
+                                    </select>
+                                </div>
+
+                                <div class="ws-table-card">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Request</th>
+                                                    <th>Borrower</th>
+                                                    <th>Item &amp; Qty</th>
+                                                    <th>Status</th>
+                                                    <th>Requested</th>
+                                                    <th class="text-end">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="borrowReqRows"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -616,13 +676,6 @@
                     aria-hidden="true">
                     <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
                 </svg><span>Reports</span></button>
-            <button class="bnav-item" type="button" role="tab" data-main-nav data-bs-toggle="tab"
-                data-bs-target="#tabHistory" aria-selected="false"><svg viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                    aria-hidden="true">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 7v5l3 2" />
-                </svg><span>History</span></button>
         </nav>
 
         <button class="fab" type="button" aria-label="Log a damage" data-bs-toggle="modal"

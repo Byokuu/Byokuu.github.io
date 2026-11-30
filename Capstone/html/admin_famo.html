@@ -86,6 +86,8 @@
                         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-main-nav
                                 data-bs-target="#tabSupplies" type="button" role="tab">Cleaning Supplies</button></li>
                         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-main-nav
+                                data-bs-target="#tabInventory" type="button" role="tab">Inventory</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-main-nav
                                 data-bs-target="#tabPersonnel" type="button" role="tab">Personnel</button></li>
                         <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-main-nav
                                 data-bs-target="#tabTickets" type="button" role="tab">Damage Reports</button></li>
@@ -269,6 +271,113 @@
                                     <thead id="assetHead"></thead>
                                     <tbody id="assetRows"></tbody>
                                 </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- INVENTORY TAB -->
+                    <div class="tab-pane fade" id="tabInventory">
+                        <div class="ws-header">
+                            <div>
+                                <div class="ws-title-group">
+                                    <h2 class="ws-title">Inventory</h2>
+                                    <span class="ws-role-pill">FAMO</span>
+                                </div>
+                                <p class="text-secondary small mb-0 mt-1">Manage inventory items, stock availability,
+                                    and
+                                    borrow requests.</p>
+                            </div>
+                        </div>
+
+                        <ul class="nav nav-tabs inventory-subtabs mb-3" id="famoInventorySubtabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="famoInvStockTab" data-bs-toggle="tab"
+                                    data-bs-target="#famoInvStockPane" type="button" role="tab"
+                                    aria-controls="famoInvStockPane" aria-selected="true">Inventory Stock</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="famoInvBorrowTab" data-bs-toggle="tab"
+                                    data-bs-target="#sub-tabBorrowRequests" type="button" role="tab"
+                                    aria-controls="sub-tabBorrowRequests" aria-selected="false">
+                                    Borrow Requests
+                                </button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content" id="famoInventorySubtabContent">
+                            <div class="tab-pane fade show active" id="famoInvStockPane" role="tabpanel"
+                                aria-labelledby="famoInvStockTab">
+                                <div class="ws-toolbar">
+                                    <div class="seg" id="invView" role="group" aria-label="Show inventory items"
+                                        style="min-width:240px">
+                                        <button type="button" class="seg-btn active" data-iv="active"
+                                            aria-pressed="true">Active
+                                            <span class="text-secondary" id="invCntActive">0</span></button>
+                                        <button type="button" class="seg-btn" data-iv="archived"
+                                            aria-pressed="false">Archived
+                                            <span class="text-secondary" id="invCntArch">0</span></button>
+                                    </div>
+                                    <div
+                                        class="d-flex flex-wrap gap-2 align-items-center flex-grow-1 justify-content-md-end">
+                                        <input id="invSearch" class="form-control w-auto" style="min-width:250px"
+                                            type="search" placeholder="Search item name, ID, or location..."
+                                            aria-label="Search inventory">
+                                        <select id="invCatFilter" class="form-select w-auto" style="min-width:190px"
+                                            aria-label="Filter by category">
+                                            <option value="">All categories</option>
+                                            <option>Cleaning supplies</option>
+                                            <option>Cleaning tools</option>
+                                            <option>Paper goods</option>
+                                            <option>Equipment</option>
+                                            <option>Furniture</option>
+                                            <option>Other</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="ws-table-card">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0">
+                                            <thead id="invHead"></thead>
+                                            <tbody id="invRows"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="tab-pane fade" id="sub-tabBorrowRequests" role="tabpanel"
+                                aria-labelledby="famoInvBorrowTab">
+                                <div class="ws-toolbar">
+                                    <input id="borrowReqSearch" class="form-control flex-grow-1" style="min-width:220px"
+                                        type="search" placeholder="Search borrower, ID no., or item..."
+                                        aria-label="Search borrow requests">
+                                    <select id="borrowReqStatus" class="form-select w-auto"
+                                        aria-label="Filter borrow requests">
+                                        <option value="">All statuses</option>
+                                        <option value="Pending">Pending</option>
+                                        <option value="Approved">Approved / Borrowed</option>
+                                        <option value="Returned">Returned</option>
+                                        <option value="Rejected">Rejected</option>
+                                    </select>
+                                </div>
+
+                                <div class="ws-table-card">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Request</th>
+                                                    <th>Borrower</th>
+                                                    <th>Item &amp; Qty</th>
+                                                    <th>Status</th>
+                                                    <th>Requested</th>
+                                                    <th class="text-end">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="borrowReqRows"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -581,9 +690,15 @@
                 data-bs-target="#tabSupplies" aria-selected="false"><svg viewBox="0 0 24 24" fill="none"
                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                     aria-hidden="true">
-                    <path d="M21 8l-9-5-9 5v8l9 5 9-5z" />
-                    <path d="M3.3 7.5L12 12.5l8.7-5M12 22V12.5" />
+                    <path d="M9 3h6l1 4h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2l1-4z" />
+                    <path d="M8 13h8M12 10v6" />
                 </svg><span>Supplies</span></button>
+            <button class="bnav-item" type="button" role="tab" data-main-nav data-bs-toggle="tab"
+                data-bs-target="#tabInventory" aria-selected="false"><svg viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                    aria-hidden="true">
+                    <path d="M7 7h13l-3-3M17 17H4l3 3" />
+                </svg><span>Inventory</span></button>
             <button class="bnav-item" type="button" role="tab" data-main-nav data-bs-toggle="tab"
                 data-bs-target="#tabPersonnel" aria-selected="false"><svg viewBox="0 0 24 24" fill="none"
                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"

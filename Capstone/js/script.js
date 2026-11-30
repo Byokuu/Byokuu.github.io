@@ -957,7 +957,10 @@ function initBorrowClient() {
     const bModalEl = $("borrowModal"), bForm = $("borrowForm"), bSelect = $("bAssetSelect"), bQty = $("bQtyInput"), bHint = $("bAvailHint");
     if (!borrowBody || !myLoanBody) return;
 
-    const isOfficeItem = a => (a.scope || a.office || "") === "admin_office";
+    const isOfficeItem = a => {
+        const sc = (a.scope || a.office || "").toLowerCase();
+        return sc === "admin_office" || sc === "";
+    };
     const officeItemsAll = () => Assets.rawAll().filter(isOfficeItem);
     const officeItemOf = id => officeItemsAll().find(a => a.id === id);
     const loansForUser = u => Loans.all().filter(l => u && (l.borrowerId === u.idNo || (!l.borrowerId && l.borrowerName === u.name)));
@@ -967,9 +970,10 @@ function initBorrowClient() {
         const raw = Assets.rawAll();
         const idx = raw.findIndex(a => a.id === id && isOfficeItem(a));
         if (idx === -1) return null;
+        const safeQty = Math.max(0, Number(newQty) || 0);
         const updated = {
             ...raw[idx],
-            qty: newQty,
+            qty: safeQty,
             updatedAt: Date.now(),
             events: (raw[idx].events || []).concat({ ts: Date.now(), text: noteText })
         };
@@ -1001,6 +1005,14 @@ function initBorrowClient() {
             const displayName = liveItem ? (liveItem.name || l.itemName) : l.itemName;
             const displayCode = liveItem ? (liveItem.tag || liveItem.id) : l.assetId;
             const shownQty = Number.isFinite(Number(l.qty)) ? Number(l.qty) : 0;
+
+            let actionBtns = "";
+            if (l.status === "Borrowed") {
+                actionBtns = `<button type="button" class="btn btn-sm btn-success" data-return="${esc(l.id)}">Return</button>`;
+            } else if (l.status === "Pending") {
+                actionBtns = `<button type="button" class="btn btn-sm btn-outline-secondary" data-cancel-loan="${esc(l.id)}">Cancel</button>`;
+            }
+
             return `
           <tr>
             <td>${tlBtn("l", l.id)}</td>
@@ -1008,7 +1020,7 @@ function initBorrowClient() {
             <td>${badge(l.status)}</td>
             <td class="small">${fmt(l.createdAt)}</td>
             <td class="small">${l.returnedAt ? fmt(l.returnedAt) : "-"}</td>
-            <td class="text-end text-nowrap">${l.status === "Borrowed" ? `<button type="button" class="btn btn-sm btn-success" data-return="${l.id}">Return</button>` : ""}</td>
+            <td class="text-end text-nowrap">${actionBtns}</td>
           </tr>`;
         }).join("")
             : `<tr><td colspan="6" class="empty">You haven't borrowed any items yet.</td></tr>`;
@@ -1066,9 +1078,8 @@ function initBorrowClient() {
                 return;
             }
 
-            const note = `Borrowed ${qty} ${asset.unit || "pcs"} by ${u.name} (${u.idNo})`;
-            patchOfficeAssetQty(asset.id, avail - qty, note);
-            Loans.add({
+            const note = `Requested ${qty} ${asset.unit || "pcs"} by ${u.name} (${u.idNo}) — Pending FAMO approval`;
+            const loan = Loans.add({
                 assetId: asset.id,
                 itemName: asset.name,
                 unit: asset.unit || "pcs",
@@ -1076,18 +1087,42 @@ function initBorrowClient() {
                 borrowerName: u.name,
                 borrowerId: u.idNo,
                 borrowerRole: u.role,
-                status: "Borrowed",
+                status: "Pending",
+                famoApprovedAt: null,
+                officeApprovedAt: null,
                 returnedAt: null
             }, note);
 
+            localStorage.setItem("campuscare_borrow_notify", JSON.stringify({
+                ts: Date.now(),
+                loanId: loan.id,
+                stage: "submitted_to_famo"
+            }));
+
             bootstrap.Modal.getOrCreateInstance(bModalEl).hide();
-            toast(`Borrowed ${qty} ${asset.unit || "pcs"} of ${asset.name}`);
+            toast(`Request ${loan.id} submitted for FAMO approval`);
             renderAll();
             window.dispatchEvent(new Event("loanschange"));
+            window.dispatchEvent(new Event("storage"));
         });
     }
 
     myLoanBody.addEventListener("click", e => {
+        const cancelBtn = e.target.closest("button[data-cancel-loan]");
+        if (cancelBtn) {
+            const loanId = cancelBtn.dataset.cancelLoan;
+            const loan = Loans.all().find(x => x.id === loanId);
+            if (!loan || loan.status !== "Pending") return;
+            const u = currentUser();
+            const whoTxt = u ? `${u.name} (${u.idNo})` : (loan.borrowerName || "Borrower");
+            Loans.patch(loanId, { status: "Cancelled" }, `Cancelled pending borrow request by ${whoTxt}`);
+            toast(`Cancelled request ${loanId}`);
+            renderAll();
+            window.dispatchEvent(new Event("loanschange"));
+            window.dispatchEvent(new Event("storage"));
+            return;
+        }
+
         const btn = e.target.closest("button[data-return]");
         if (!btn) return;
         const loanId = btn.dataset.return;
@@ -1114,20 +1149,25 @@ function initBorrowClient() {
         toast(`Returned ${loan.itemName}`);
         renderAll();
         window.dispatchEvent(new Event("loanschange"));
+        window.dispatchEvent(new Event("storage"));
     });
 
     if (bSearch) bSearch.addEventListener("input", renderBorrowable);
     document.addEventListener("shown.bs.tab", e => {
-        if (e.target.getAttribute("data-bs-target") === "#tabBorrow") renderAll();
+        const target = e.target?.getAttribute("data-bs-target");
+        if ((target === "#sub-tabBorrowRequests" || target === "#tabInventory") && typeof window.renderBorrowRequests === "function") {
+            window.renderBorrowRequests();
+        }
     });
+    window.addEventListener("loanschange", renderAll);
     window.addEventListener("storage", renderAll);
     window.addEventListener("authchange", renderAll);
     renderAll();
 }
 
 const ADMIN_TABS = {
-    famo: ["#tabClean", "#tabSupplies", "#tabPersonnel", "#tabTickets", "#tabReports", "#tabHistory"],
-    admin_office: ["#tabInventory", "#tabAssets", "#tabTickets", "#tabReports", "#tabActivity"]
+    famo: ["#tabClean", "#tabSupplies", "#tabInventory", "#tabPersonnel", "#tabTickets", "#tabReports", "#tabHistory"],
+    admin_office: ["#tabInventory", "#tabAssets", "#tabTickets", "#tabReports"]
 };
 
 function applyAdminTabVisibility() {
@@ -1135,7 +1175,7 @@ function applyAdminTabVisibility() {
     const allowed = ADMIN_TABS[page];
     if (!allowed) return;
 
-    const allTargets = ["#tabClean", "#tabAssets", "#tabReports", "#tabHistory", "#tabActivity", "#tabPersonnel", "#tabTickets", "#tabInventory"];
+    const allTargets = ["#tabClean", "#tabAssets", "#tabReports", "#tabHistory", "#tabPersonnel", "#tabTickets", "#tabInventory"];
     allTargets.forEach(target => {
         const show = allowed.includes(target);
         document.querySelectorAll(`#adminTabs [data-bs-target="${target}"]`).forEach(el => {
@@ -1162,6 +1202,260 @@ function applyAdminTabVisibility() {
         });
         updateMobileHead(preferredTarget);
     }
+}
+
+function adjustSharedAssetQty(assetId, delta, noteText, logScope = "admin_office") {
+    const raw = Assets.rawAll();
+    const idx = raw.findIndex(a => a.id === assetId);
+    if (idx === -1) return { ok: false, reason: "Item not found in inventory.", item: null };
+
+    const cur = raw[idx];
+    const curQty = Math.max(0, Number(cur.qty) || 0);
+    const nextQty = curQty + Number(delta);
+
+    if (nextQty < 0) {
+        return {
+            ok: false,
+            reason: `Insufficient stock for ${cur.name} (${curQty} ${cur.unit || "pcs"} available).`,
+            item: cur
+        };
+    }
+
+    const updated = {
+        ...cur,
+        qty: nextQty,
+        updatedAt: Date.now(),
+        events: (cur.events || []).concat({ ts: Date.now(), text: noteText })
+    };
+    raw[idx] = updated;
+    localStorage.setItem("fixit_assets", JSON.stringify(raw));
+    Log.add({ kind: "asset", ref: updated.id, text: `${updated.id} (${labelOf(updated)}) - ${noteText}` }, logScope);
+    return { ok: true, item: updated };
+}
+
+function initBorrowApprovals() {
+    const reqBody = $("borrowReqRows");
+    if (!reqBody) return;
+
+    const pageRole = (document.body.dataset.page || document.body.dataset.role || "").toLowerCase();
+    const isFamoRole = pageRole === "famo";
+    const isOfficeRole = pageRole === "admin_office";
+
+    const getAllLoans = () => {
+        try {
+            return JSON.parse(localStorage.getItem("fixit_loans")) || [];
+        } catch {
+            return Loans.all();
+        }
+    };
+
+    const patchLoanById = (id, patchObj, noteText) => {
+        const list = getAllLoans();
+        const idx = list.findIndex(x => x.id === id);
+        if (idx === -1) return null;
+
+        const updated = {
+            ...list[idx],
+            ...patchObj,
+            updatedAt: Date.now()
+        };
+        if (noteText) {
+            const by = sessionStorage.getItem("fixit_admin_name");
+            const fullNote = by ? `${noteText} (by ${by})` : noteText;
+            updated.events = (updated.events || []).concat({ ts: Date.now(), text: fullNote });
+            Log.add(
+                { kind: "loan", ref: updated.id, text: `${updated.id} (${labelOf(updated)}) - ${fullNote}` },
+                updated.scope || currentOfficeScope() || "admin_office"
+            );
+        }
+        list[idx] = updated;
+        localStorage.setItem("fixit_loans", JSON.stringify(list));
+        return updated;
+    };
+
+    const deductInventoryForLoan = (loan, qty, unit) => {
+        const raw = Assets.rawAll();
+        const isOfficeItem = a => {
+            const sc = (a.scope || a.office || "").toLowerCase();
+            return sc === "admin_office" || sc === "";
+        };
+        const idx = raw.findIndex(a => a.id === loan.assetId && isOfficeItem(a));
+        if (idx === -1) {
+            return { ok: false, reason: `Item ${loan.itemName || loan.assetId} was not found in Admin Office inventory.` };
+        }
+
+        const cur = raw[idx];
+        const curQty = Math.max(0, Number(cur.qty) || 0);
+        if (curQty < qty) {
+            return {
+                ok: false,
+                reason: `Insufficient stock for ${cur.name} (${curQty} ${cur.unit || unit} available).`
+            };
+        }
+
+        const noteText = `Deducted ${qty} ${unit} for approved borrow request ${loan.id} (${loan.borrowerName || "Borrower"})`;
+        const nextQty = curQty - qty;
+        raw[idx] = {
+            ...cur,
+            qty: nextQty,
+            updatedAt: Date.now(),
+            events: (cur.events || []).concat({ ts: Date.now(), text: noteText })
+        };
+        localStorage.setItem("fixit_assets", JSON.stringify(raw));
+        Log.add({ kind: "asset", ref: cur.id, text: `${cur.id} (${labelOf(cur)}) - ${noteText}` }, "admin_office");
+        return { ok: true, nextQty };
+    };
+
+    const renderRequests = () => {
+        const allLoans = getAllLoans();
+
+        const q = ($("borrowReqSearch") ? $("borrowReqSearch").value : "").trim().toLowerCase();
+        const st = ($("borrowReqStatus") ? $("borrowReqStatus").value : "").trim();
+
+        const filtered = allLoans.filter(l => {
+            if (st && l.status !== st) return false;
+            if (!q) return true;
+            const hay = `${l.id || ""} ${l.borrowerName || ""} ${l.borrowerId || ""} ${l.itemName || ""} ${l.assetId || ""} ${l.status || ""}`.toLowerCase();
+            return hay.includes(q);
+        });
+
+        reqBody.innerHTML = filtered.length ? filtered.map(l => {
+            const qty = Math.max(0, Number(l.qty) || 0);
+            const unit = l.unit || "pcs";
+            let actionsHtml = "";
+
+            if (l.status === "Pending") {
+                if (isFamoRole) {
+                    actionsHtml = `
+                        <button type="button" class="btn btn-sm btn-success" data-bact="famo-approve" data-id="${esc(l.id)}">Approve by FAMO</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-bact="reject" data-id="${esc(l.id)}">Reject</button>
+                    `;
+                } else if (isOfficeRole) {
+                    actionsHtml = `<span class="small text-secondary">Waiting for FAMO approval</span>`;
+                }
+            } else if (l.status === "Approved by FAMO") {
+                if (isOfficeRole) {
+                    actionsHtml = `
+                        <button type="button" class="btn btn-sm btn-maroon" data-bact="office-approve" data-id="${esc(l.id)}">Approve &amp; Deduct (${qty})</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-bact="reject" data-id="${esc(l.id)}">Reject</button>
+                    `;
+                } else {
+                    actionsHtml = `<span class="small text-secondary">Notified Admin Office</span>`;
+                }
+            } else if (l.status === "Borrowed") {
+                actionsHtml = `<span class="small text-secondary">Checked out (${qty} ${esc(unit)} deducted)</span>`;
+            }
+
+            return `
+                <tr>
+                    <td>${tlBtn("l", l.id)}</td>
+                    <td>
+                        <div class="fw-semibold">${esc(l.borrowerName || "Borrower")}</div>
+                        <div class="small text-secondary">${esc(l.borrowerRole || "")}${l.borrowerId ? " · " + esc(l.borrowerId) : ""}</div>
+                    </td>
+                    <td>
+                        <div class="fw-semibold">${esc(l.itemName || l.assetId)}</div>
+                        <div class="small text-secondary">${qty} ${esc(unit)}${l.purpose ? " · " + esc(l.purpose) : ""}</div>
+                    </td>
+                    <td>${badge(l.status)}</td>
+                    <td class="small text-secondary">${fmt(l.createdAt)}</td>
+                    <td class="text-end text-nowrap">${actionsHtml}</td>
+                </tr>
+            `;
+        }).join("") : `<tr><td colspan="6" class="empty">No borrow requests match your filters.</td></tr>`;
+    };
+
+    window.renderBorrowRequests = renderRequests;
+
+    if (!reqBody.dataset.bound) {
+        reqBody.dataset.bound = "1";
+        reqBody.addEventListener("click", e => {
+            const btn = e.target.closest("button[data-bact]");
+            if (!btn) return;
+            const { bact, id } = btn.dataset;
+            const loan = getAllLoans().find(x => x.id === id);
+            if (!loan) return;
+
+            const qty = Math.max(1, parseInt(loan.qty, 10) || 1);
+            const unit = loan.unit || "pcs";
+            const actor = sessionStorage.getItem("fixit_admin_name") || (isFamoRole ? "FAMO" : "Admin Office");
+
+            if (bact === "famo-approve" && loan.status === "Pending") {
+                patchLoanById(
+                    id,
+                    { status: "Approved by FAMO", famoApprovedAt: Date.now() },
+                    `Approved by FAMO (${actor}) — Notified Admin Office`
+                );
+                if (typeof toast === "function") {
+                    toast(`${id} marked as Approved by FAMO. Admin Office notified.`);
+                }
+                renderRequests();
+                window.dispatchEvent(new Event("loanschange"));
+                window.dispatchEvent(new Event("storage"));
+                return;
+            }
+
+            if (bact === "office-approve" && loan.status === "Approved by FAMO") {
+                const res = deductInventoryForLoan(loan, qty, unit);
+                if (!res.ok) {
+                    if (typeof toast === "function") toast(res.reason);
+                    return;
+                }
+                patchLoanById(
+                    id,
+                    {
+                        status: "Borrowed",
+                        officeApprovedAt: Date.now(),
+                        deductedQty: qty
+                    },
+                    `Final approval by Admin Office (${actor}) — Deducted ${qty} ${unit} from inventory`
+                );
+                if (typeof toast === "function") {
+                    toast(`${id} approved. Deducted ${qty} ${unit} from ${loan.itemName || loan.assetId}.`);
+                }
+                renderRequests();
+                if (typeof window.renderTickets === "function") window.renderTickets();
+                window.dispatchEvent(new Event("loanschange"));
+                window.dispatchEvent(new Event("storage"));
+                return;
+            }
+
+            if (bact === "reject" && (loan.status === "Pending" || loan.status === "Approved by FAMO")) {
+                patchLoanById(
+                    id,
+                    { status: "Rejected", rejectedAt: Date.now() },
+                    `Rejected by ${actor}`
+                );
+                if (typeof toast === "function") {
+                    toast(`${id} (${loan.itemName || loan.assetId}) was rejected by ${actor}.`);
+                }
+                renderRequests();
+                window.dispatchEvent(new Event("loanschange"));
+                window.dispatchEvent(new Event("storage"));
+            }
+        });
+    }
+
+    if ($("borrowReqSearch") && !$("borrowReqSearch").dataset.bound) {
+        $("borrowReqSearch").dataset.bound = "1";
+        $("borrowReqSearch").addEventListener("input", renderRequests);
+    }
+    if ($("borrowReqStatus") && !$("borrowReqStatus").dataset.bound) {
+        $("borrowReqStatus").dataset.bound = "1";
+        $("borrowReqStatus").addEventListener("change", renderRequests);
+    }
+
+    if (!window.__borrowApprovalsSyncBound) {
+        window.__borrowApprovalsSyncBound = true;
+        window.addEventListener("storage", e => {
+            if (!e || !e.key || e.key === "fixit_loans" || e.key === "fixit_assets") {
+                renderRequests();
+            }
+        });
+        window.addEventListener("loanschange", renderRequests);
+    }
+
+    renderRequests();
 }
 
 /* ---------- Admin page ---------- */
@@ -3146,6 +3440,26 @@ function initAdminSidebarAndAvatars() {
     window.addEventListener("storage", syncOfficeCircle);
 }
 
+document.addEventListener("click", e => {
+    const trigger = e.target.closest('[data-bs-toggle="tab"], [data-bs-toggle="pill"], [data-main-nav], .nav-link[data-bs-target]');
+    if (!trigger) return;
+
+    const targetSelector = trigger.getAttribute("data-bs-target") || trigger.getAttribute("href");
+    if (!targetSelector || !targetSelector.startsWith("#")) return;
+
+    const targetPane = document.querySelector(targetSelector);
+    if (!targetPane) return;
+
+    const tabContainer = targetPane.closest(".tab-content");
+    if (!tabContainer) return;
+
+    tabContainer.querySelectorAll(":scope > .tab-pane").forEach(pane => {
+        const active = pane === targetPane;
+        pane.classList.toggle("active", active);
+        pane.classList.toggle("show", active);
+    });
+});
+
 /* ---------- Mobile bottom sheets (client) ---------- */
 function initSheets() {
     if (!$("accountSheet")) return;
@@ -3174,7 +3488,6 @@ const ADMIN_TITLES = {
     "#tabAssets": ["Assets inventory", "Office assets, equipment stock, and storage locations"],
     "#tabReports": ["Reports and analytics", "Summaries of assets, reports, and activity"],
     "#tabHistory": ["History and archive", "Activity log and archived items"],
-    "#tabActivity": ["Activity log", "Audit trail of asset updates, damage reports, and borrowing"],
     "#tabPersonnel": ["Personnel", "Saved office staff and coordinators"],
     "#tabTickets": ["Damage reports", "Secondary damage reports and tracking"],
     "#tabInventory": ["Inventory", "Track office inventory, equipment stock, and storage locations"]
@@ -3546,7 +3859,12 @@ ${src ? `<img src="${src}" width="180" height="180" alt="QR Code">` : ""}
             }
         });
 
+        const isFamoPage = isSupplyPage();
+
         document.querySelectorAll("#invRows tr").forEach(tr => {
+            // Skip QR button on FAMO's Inventory tab only; keep on Admin Office / other tabs
+            if (isFamoPage && tr.closest("#tabInventory")) return;
+
             const editBtn = tr.querySelector("button[data-id]");
             const actionTd = tr.querySelector("td.text-end");
             if (editBtn && actionTd && !actionTd.querySelector("[data-qr-view]")) {
@@ -3561,7 +3879,7 @@ ${src ? `<img src="${src}" width="180" height="180" alt="QR Code">` : ""}
             }
         });
 
-        if (isSupplyPage()) {
+        if (isFamoPage) {
             document.querySelectorAll("#assetRows tr").forEach(tr => {
                 const actBtn = tr.querySelector("button[data-id]");
                 const actionTd = tr.querySelector("td.text-end");
@@ -3785,6 +4103,7 @@ document.addEventListener("DOMContentLoaded", () => {
         initAdminAuth();
         initAdmin();
         initAdminExtras();
+        if (typeof initBorrowApprovals === "function") initBorrowApprovals();
         initQRIntegration();
         applyAdminTabVisibility();
         initAdminSidebarAndAvatars();
@@ -3800,5 +4119,6 @@ document.addEventListener("DOMContentLoaded", () => {
         if (activeTabEl) {
             activeTabEl.dispatchEvent(new Event("shown.bs.tab", { bubbles: true }));
         }
+        window.dispatchEvent(new Event("loanschange"));
     }
 });

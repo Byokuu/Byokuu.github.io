@@ -1051,36 +1051,35 @@ textarea.form-control {
     margin-top: 1.25rem
 }
 
-/* Sub-tabs inside Damage Reports & Borrow & Return */
+.tab-content > .tab-pane:not(.active) {
+    display: none !important;
+}
+
+.tab-content > .tab-pane.active.show,
+.tab-content > .tab-pane.active {
+    display: block;
+}
+
+/* Sub-tabs inside Damage Reports, Borrow & Return, History, and Inventory */
 .damage-subtabs,
-.borrow-subtabs {
+.borrow-subtabs,
+.history-subtabs,
+.inventory-subtabs {
     display: flex;
     width: 100%;
 }
 
 .damage-subtabs .nav-item,
-.borrow-subtabs .nav-item {
+.borrow-subtabs .nav-item,
+.history-subtabs .nav-item,
+.inventory-subtabs .nav-item {
     flex: 1 1 0;
 }
 
 .damage-subtabs .nav-link,
-.borrow-subtabs .nav-link {
-    width: 100%;
-    text-align: center;
-    padding: .45rem .5rem;
-    font-size: .82rem;
-}
-
-.history-subtabs {
-    display: flex;
-    width: 100%;
-}
-
-.history-subtabs .nav-item {
-    flex: 1 1 0;
-}
-
-.history-subtabs .nav-link {
+.borrow-subtabs .nav-link,
+.history-subtabs .nav-link,
+.inventory-subtabs .nav-link {
     width: 100%;
     text-align: center;
     padding: .45rem .5rem;

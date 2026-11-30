@@ -187,7 +187,7 @@
                                 <div class="panel h-100">
                                     <h3 class="h6 fw-bold mb-2">What It Is For</h3>
                                     <p class="small text-secondary mb-0">Streamlines day-to-day coordination between
-                                        campus users, the Facility Management Office (FAMO), and the Asset Office so
+                                        campus users, the Facility Management Office (FAMO), and the Admin Office so
                                         requests, equipment loans, and repair updates stay organized and traceable.</p>
                                 </div>
                             </div>
@@ -195,7 +195,7 @@
                                 <div class="panel h-100">
                                     <h3 class="h6 fw-bold mb-2">What's in the App</h3>
                                     <ul class="small text-secondary mb-0 ps-3">
-                                        <li><strong>Borrow &amp; Return:</strong> Browse available items from the Asset
+                                        <li><strong>Borrow &amp; Return:</strong> Browse available items from the Admin
                                             Office, check out equipment, and return borrowed items.</li>
                                         <li><strong>My History:</strong> Look up your borrowing and return records
                                             alongside damage reports you submitted.</li>
@@ -457,8 +457,10 @@
                 data-bs-target="#tabCatalog" aria-selected="true"><svg viewBox="0 0 24 24" fill="none"
                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                     aria-hidden="true">
-                    <path d="M21 8l-9-5-9 5v8l9 5 9-5z" />
-                    <path d="M3.3 7.5L12 12.5l8.7-5M12 22V12.5" />
+                    <rect x="3" y="3" width="7" height="9" rx="1" />
+                    <rect x="14" y="3" width="7" height="5" rx="1" />
+                    <rect x="14" y="12" width="7" height="9" rx="1" />
+                    <rect x="3" y="16" width="7" height="5" rx="1" />
                 </svg><span>Dashboard</span></button>
             <button class="bnav-item" type="button" role="tab" data-main-nav data-bs-toggle="tab"
                 data-bs-target="#tabBorrow" aria-selected="false"><svg viewBox="0 0 24 24" fill="none"
@@ -718,17 +720,18 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <div>
-                        <h2 class="h5 mb-0" id="borrowModalT">Borrow an asset</h2>
-                        <p class="text-secondary small mb-0">Choose an available item and quantity to check out.</p>
+                        <h2 class="h5 mb-0" id="borrowModalT">Borrow an item</h2>
+                        <p class="text-secondary small mb-0">Choose an available item and quantity to request check-out.
+                        </p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form id="borrowForm" novalidate>
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label class="form-label" for="bAssetSelect">Asset</label>
+                            <label class="form-label" for="bAssetSelect">Item</label>
                             <select class="form-select" id="bAssetSelect" name="assetId" required></select>
-                            <div class="invalid-feedback">Select an available asset.</div>
+                            <div class="invalid-feedback">Select an available item.</div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="bQtyInput">Quantity</label>
@@ -737,10 +740,16 @@
                             <div class="form-text" id="bAvailHint"></div>
                             <div class="invalid-feedback">Enter a valid quantity within available stock.</div>
                         </div>
+                        <div class="mb-1">
+                            <label class="form-label" for="bPurposeInput">Purpose / notes <span
+                                    class="text-secondary">(optional)</span></label>
+                            <textarea class="form-control" id="bPurposeInput" name="purpose" rows="2"
+                                placeholder="Where or why will this item be used?"></textarea>
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-maroon">Confirm borrow</button>
+                        <button type="submit" class="btn btn-maroon">Submit borrow request</button>
                     </div>
                 </form>
             </div>
