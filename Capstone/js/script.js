@@ -1336,7 +1336,7 @@ function initBorrowApprovals() {
             } else if (l.status === "Approved by FAMO") {
                 if (isOfficeRole) {
                     actionsHtml = `
-                        <button type="button" class="btn btn-sm btn-maroon" data-bact="office-approve" data-id="${esc(l.id)}">Approve &amp; Deduct (${qty})</button>
+                        <button type="button" class="btn btn-sm btn-maroon" data-bact="office-approve" data-id="${esc(l.id)}">Approve</button>
                         <button type="button" class="btn btn-sm btn-outline-danger" data-bact="reject" data-id="${esc(l.id)}">Reject</button>
                     `;
                 } else {
