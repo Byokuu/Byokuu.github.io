@@ -161,9 +161,9 @@
                                         <h2 class="ws-title">Room Assets</h2>
                                         <span class="ws-role-pill">Admin Office</span>
                                     </div>
-                                    <p class="text-secondary small mb-0 mt-1">Track tables, chairs, TVs, fans, and
-                                        equipment
-                                        assigned to each room.</p>
+                                    <p class="text-secondary small mb-0 mt-1">Track physical inventory, property
+                                        numbers,
+                                        condition, and equipment assigned to each room or office.</p>
                                 </div>
                                 <div class="ws-actions">
                                     <button class="btn btn-outline-secondary btn-sm px-3" type="button"
@@ -185,21 +185,24 @@
                                 </div>
                                 <div
                                     class="d-flex flex-wrap gap-2 align-items-center flex-grow-1 justify-content-md-end">
-                                    <input id="sSearch" class="form-control w-auto" style="min-width:240px"
-                                        type="search" placeholder="Search room asset, ID, or room..."
+                                    <input id="sSearch" class="form-control w-auto" style="min-width:250px"
+                                        type="search"
+                                        placeholder="Search article/item, property no., serial no., or room..."
                                         aria-label="Search room assets">
-                                    <select id="assetBuildingFilter" class="form-select w-auto" style="min-width:190px"
+                                    <select id="assetBuildingFilter" class="form-select w-auto" style="min-width:185px"
                                         aria-label="Filter by building">
                                         <option value="">All Buildings</option>
                                         <option value="New Building">New Building</option>
                                         <option value="Main Building">Main Building</option>
                                         <option value="Cultural Building">Cultural Building</option>
                                     </select>
-                                    <select id="assetCatFilter" class="form-select w-auto" style="min-width:180px"
-                                        aria-label="Filter by asset category">
-                                        <option value="">All Categories</option>
+                                    <select id="assetCatFilter" class="form-select w-auto" style="min-width:185px"
+                                        aria-label="Filter by type of asset">
+                                        <option value="">All Types of Asset</option>
                                         <option>Furniture</option>
                                         <option>Equipment</option>
+                                        <option>IT Equipment</option>
+                                        <option>Appliances</option>
                                         <option>Office Supplies</option>
                                         <option>Other</option>
                                     </select>
@@ -244,23 +247,36 @@
                             </div>
 
                             <div class="ws-toolbar">
-                                <input id="rmMonitorSearch" class="form-control flex-grow-1" style="min-width:220px"
-                                    type="search" placeholder="Search asset name, ID no., or category in this room..."
+                                <input id="rmMonitorSearch" class="form-control flex-grow-1" style="min-width:240px"
+                                    type="search"
+                                    placeholder="Search article/item, property no., serial no., remarks, or type..."
                                     aria-label="Search assets in room">
+                                <select id="rmMonitorCondFilter" class="form-select w-auto" style="min-width:190px"
+                                    aria-label="Filter by condition">
+                                    <option value="">All Conditions</option>
+                                    <option value="Serviceable">Serviceable</option>
+                                    <option value="Unserviceable">Unserviceable</option>
+                                </select>
                             </div>
 
                             <div class="ws-table-card">
                                 <div class="table-responsive">
-                                    <table class="table table-hover mb-0">
+                                    <table class="table table-hover align-middle mb-0" id="roomMonitorTable">
                                         <thead>
                                             <tr>
-                                                <th>ID no.</th>
-                                                <th>Asset</th>
-                                                <th>Category</th>
-                                                <th>Quantity</th>
-                                                <th class="col-broken is-hidden-col">Broken</th>
-                                                <th>Updated</th>
-                                                <th class="text-end">Actions</th>
+                                                <th class="text-nowrap">Article / Item</th>
+                                                <th>Description</th>
+                                                <th class="text-nowrap">Old Property No.</th>
+                                                <th class="text-nowrap">New Property No. Assigned</th>
+                                                <th class="text-nowrap">Unit of Measurement</th>
+                                                <th class="text-nowrap">Qty per Physical Count</th>
+                                                <th class="text-nowrap">Condition</th>
+                                                <th class="text-nowrap">Serial Number</th>
+                                                <th>Remarks</th>
+                                                <th class="text-nowrap">Location</th>
+                                                <th class="text-nowrap">Type of Asset</th>
+                                                <th class="col-broken is-hidden-col text-nowrap">Broken</th>
+                                                <th class="text-end text-nowrap">Actions</th>
                                             </tr>
                                         </thead>
                                         <tbody id="roomMonitorRows"></tbody>
@@ -881,8 +897,8 @@
                         </svg></span>
                     <div>
                         <h2 class="h5 mb-0" id="assetModalT">Add room assets</h2>
-                        <p class="small mb-0 opacity-75">Select or enter a room and add one or more assets (tables,
-                            chairs, TVs, fans, etc.) for that room.</p>
+                        <p class="small mb-0 opacity-75">Select or enter a room/office and record its physical inventory
+                            items (Article/Item, Property Numbers, Condition, Serial Number, etc.).</p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -891,9 +907,9 @@
                         <input type="hidden" id="assetId2">
 
                         <div data-room-only>
-                            <div class="form-section" style="margin-top:0">Room details</div>
+                            <div class="form-section" style="margin-top:0">Room / Office details</div>
                             <div class="row g-3 mb-3">
-                                <div class="col-md-4">
+                                <div class="col-md-3">
                                     <label class="form-label" for="rmPresetSelect">Existing room <span
                                             class="text-secondary">(optional)</span></label>
                                     <select class="form-select" id="rmPresetSelect"
@@ -901,8 +917,9 @@
                                         <option value="">-- New or custom room --</option>
                                     </select>
                                 </div>
-                                <div class="col-md-4">
-                                    <label class="form-label" for="rmBuilding">Building</label>
+                                <div class="col-md-3">
+                                    <label class="form-label" for="rmBuilding">Building <span
+                                            class="text-danger">*</span></label>
                                     <input class="form-control" id="rmBuilding" name="building" list="buildingList"
                                         placeholder="e.g. Main Building, Academic Bldg" required>
                                     <datalist id="buildingList">
@@ -912,22 +929,148 @@
                                     </datalist>
                                     <div class="invalid-feedback">Enter the building.</div>
                                 </div>
-                                <div class="col-md-4">
-                                    <label class="form-label" for="rmName">Room</label>
-                                    <input class="form-control" id="rmName" name="room"
-                                        placeholder="e.g. Room 201, Computer Lab 1" required>
-                                    <div class="invalid-feedback">Enter the room name or number.</div>
+                                <div class="col-md-3">
+                                    <label class="form-label" for="rmName">Room / Office <span
+                                            class="text-danger">*</span></label>
+                                    <input class="form-control" id="rmName" name="room" list="roomOfficeList"
+                                        placeholder="e.g. Admin Office, Registrar, Room 201" required>
+                                    <datalist id="roomOfficeList">
+                                        <option>Admin Office</option>
+                                        <option>Registrar</option>
+                                        <option>FAMO</option>
+                                        <option>Cashier</option>
+                                        <option>Director's Office</option>
+                                        <option>Guidance Office</option>
+                                        <option>Library</option>
+                                    </datalist>
+                                    <div class="invalid-feedback">Enter the room or office name.</div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label" for="rmDefaultLoc">Default Location <span
+                                            class="text-secondary">(optional)</span></label>
+                                    <input class="form-control" id="rmDefaultLoc" name="defaultLocation"
+                                        placeholder="e.g. Main Bldg - Admin Office">
                                 </div>
                             </div>
 
                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2">
-                                <div class="form-section flex-grow-1 my-0">Room assets</div>
+                                <div class="form-section flex-grow-1 my-0">Room assets &amp; inventory items</div>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" id="addRoomAssetRowBtn">
                                     + Add another asset
                                 </button>
                             </div>
 
-                            <div id="roomAssetRows" class="d-flex flex-column gap-3"></div>
+                            <datalist id="unitList">
+                                <option>pcs</option>
+                                <option>units</option>
+                                <option>sets</option>
+                                <option>boxes</option>
+                                <option>packs</option>
+                                <option>bottles</option>
+                            </datalist>
+
+                            <datalist id="assetTypeList">
+                                <option>Furniture</option>
+                                <option>Equipment</option>
+                                <option>IT Equipment</option>
+                                <option>Appliances</option>
+                                <option>Office Supplies</option>
+                                <option>Other</option>
+                            </datalist>
+
+                            <div id="roomAssetRows" class="d-flex flex-column gap-3">
+                                <div class="border rounded-3 p-3 bg-body-tertiary" data-asset-row>
+                                    <div class="d-flex align-items-center justify-content-between mb-3">
+                                        <strong class="small text-uppercase">Asset #1</strong>
+                                        <button type="button" class="btn btn-sm btn-outline-danger d-none"
+                                            data-remove-asset-row>Remove</button>
+                                    </div>
+
+                                    <!-- Row 1: Article/Item, Description, Type of Asset -->
+                                    <div class="row g-3 mb-3">
+                                        <div class="col-md-4">
+                                            <label class="form-label">Article / Item <span
+                                                    class="text-danger">*</span></label>
+                                            <input type="text" class="form-control" name="article[]"
+                                                placeholder="e.g. Office Chair, Desktop PC, Aircon" required>
+                                            <div class="invalid-feedback">Enter the article or item.</div>
+                                        </div>
+                                        <div class="col-md-5">
+                                            <label class="form-label">Description</label>
+                                            <input type="text" class="form-control" name="description[]"
+                                                placeholder="e.g. Swivel ergonomic chair, Core i5 / 8GB RAM">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label">Type of Asset <span
+                                                    class="text-danger">*</span></label>
+                                            <input type="text" class="form-control" name="assetType[]"
+                                                list="assetTypeList" value="Furniture"
+                                                placeholder="e.g. Furniture, IT Equipment" required>
+                                            <div class="invalid-feedback">Select or enter type of asset.</div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Row 2: Old Property No., New Property No. Assigned, Serial Number -->
+                                    <div class="row g-3 mb-3">
+                                        <div class="col-md-4">
+                                            <label class="form-label">Old Property No.</label>
+                                            <input type="text" class="form-control" name="oldPropNo[]"
+                                                placeholder="e.g. PUP-STC-OLD-001">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">New Property No. Assigned</label>
+                                            <input type="text" class="form-control" name="newPropNo[]"
+                                                placeholder="To be filled up / assigned no.">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">Serial Number</label>
+                                            <input type="text" class="form-control" name="serialNo[]"
+                                                placeholder="e.g. SN-987654321 or N/A">
+                                        </div>
+                                    </div>
+
+                                    <!-- Row 3: Unit of Measurement, Qty per Physical Count, Condition -->
+                                    <div class="row g-3 mb-3">
+                                        <div class="col-md-4">
+                                            <label class="form-label">Unit of Measurement <span
+                                                    class="text-danger">*</span></label>
+                                            <input type="text" class="form-control" name="unit[]" list="unitList"
+                                                value="pcs" placeholder="e.g. pcs, units, sets" required>
+                                            <div class="invalid-feedback">Enter unit of measurement.</div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">Qty per Physical Count <span
+                                                    class="text-danger">*</span></label>
+                                            <input type="number" class="form-control" name="qty[]" min="0" step="1"
+                                                value="1" required>
+                                            <div class="invalid-feedback">Enter quantity per physical count.</div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">Condition <span
+                                                    class="text-danger">*</span></label>
+                                            <select class="form-select" name="condition[]" required>
+                                                <option value="Serviceable" selected>Serviceable</option>
+                                                <option value="Unserviceable">Unserviceable</option>
+                                            </select>
+                                            <div class="invalid-feedback">Select asset condition.</div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Row 4: Location, Remarks -->
+                                    <div class="row g-3">
+                                        <div class="col-md-5">
+                                            <label class="form-label">Location</label>
+                                            <input type="text" class="form-control" name="location[]"
+                                                placeholder="e.g. Main Bldg - Admin Office">
+                                        </div>
+                                        <div class="col-md-7">
+                                            <label class="form-label">Remarks</label>
+                                            <input type="text" class="form-control" name="remarks[]"
+                                                placeholder="e.g. Good working order, needs repair, for disposal">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="d-none" data-supply-only>
@@ -967,13 +1110,6 @@
                                     <label class="form-label" for="nUnit">Unit</label>
                                     <input class="form-control" id="nUnit" name="unit" list="unitList"
                                         placeholder="e.g. pcs, bottles, packs">
-                                    <datalist id="unitList">
-                                        <option>pcs</option>
-                                        <option>bottles</option>
-                                        <option>packs</option>
-                                        <option>boxes</option>
-                                        <option>units</option>
-                                    </datalist>
                                     <div class="invalid-feedback">Enter the unit.</div>
                                 </div>
                             </div>
