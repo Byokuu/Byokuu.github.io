@@ -603,9 +603,10 @@
                                                 <tr>
                                                     <th>Ticket</th>
                                                     <th>Damage</th>
+                                                    <th>Reported by</th>
                                                     <th>Urgency</th>
                                                     <th>Status</th>
-                                                    <th>Reported</th>
+                                                    <th>Assigned / Repair schedule</th>
                                                     <th class="text-end">Actions</th>
                                                 </tr>
                                             </thead>
@@ -941,6 +942,47 @@
                 <div class="modal-footer"><button type="button" class="btn btn-outline-secondary"
                         data-bs-dismiss="modal">Cancel</button><button type="submit" form="assignForm"
                         class="btn btn-maroon">Assign</button></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade modal-admin" id="scheduleModal" tabindex="-1" aria-labelledby="scheduleModalT"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="h5 mb-0" id="scheduleModalT">Schedule repair</h2><button type="button" class="btn-close"
+                        data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-secondary" id="sTitle"></p>
+                    <form id="scheduleForm">
+                        <input type="hidden" id="sId">
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-7">
+                                <label class="form-label" for="sDate">Repair date</label>
+                                <input class="form-control" type="date" id="sDate" required>
+                            </div>
+                            <div class="col-12 col-sm-5">
+                                <label class="form-label" for="sTime">Start time <span
+                                        class="text-secondary">(optional)</span></label>
+                                <input class="form-control" type="time" id="sTime">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="sNote">Note <span
+                                        class="text-secondary">(optional)</span></label>
+                                <input class="form-control" id="sNote" maxlength="120"
+                                    placeholder="e.g. Bring replacement hinges">
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-danger me-auto d-none" id="sClear">Clear
+                        schedule</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" form="scheduleForm" class="btn btn-maroon">Save schedule</button>
+                </div>
             </div>
         </div>
     </div>

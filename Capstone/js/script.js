@@ -514,6 +514,15 @@ function bindRole(roleId, wrapId, inputId) {
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = ms => new Date(ms).toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+const roleBadge = t => {
+    const r = String(t.role || "").trim();
+    if (!r) return `<span class="badge text-bg-light border ms-1">Client</span>`;
+    const label = r === "Student" ? "Student" : r === "Professor" ? "Professor" : "Employee";
+    const cls = label === "Student" ? "bg-primary-subtle text-primary-emphasis border-primary-subtle"
+        : label === "Professor" ? "bg-info-subtle text-info-emphasis border-info-subtle"
+            : "bg-warning-subtle text-warning-emphasis border-warning-subtle";
+    return `<span class="badge border ms-1 ${cls}">${label}</span>`;
+};
 const who = t => t.role === "Office" ? "Office - " + (t.via || "logged") :
     (t.role || "Student") + ((t.idNo || t.studentNo) ? " - " + (t.idNo || t.studentNo) : "");
 const badge = s => {
@@ -1895,7 +1904,7 @@ function initAdmin() {
         const sourceBadge = t => {
             if (isOfficeTicket(t)) return `<span class="badge text-bg-light border ms-1">Admin Office</span>`;
             if (t.source === "famo") return `<span class="badge text-bg-light border ms-1">FAMO</span>`;
-            return `<span class="badge text-bg-light border ms-1">Client</span>`;
+            return roleBadge(t);
         };
 
         body.innerHTML = list.length ? list.map(t => {
@@ -1909,12 +1918,15 @@ function initAdmin() {
             <td class="small">${esc(t.onBehalf || t.reporter)}<br><span class="text-secondary">${t.onBehalf ? "Logged by " + esc(t.reporter) : esc(who(t))}</span></td>
             <td class="urg-${t.urgency}">${t.urgency}</td>
             <td>${badge(t.status)}<div class="small text-secondary mt-1">${fmt(t.updatedAt)}</div></td>
-            <td class="small">${t.assignee ? esc(t.assignee) : '<span class="text-secondary">Unassigned</span>'}</td>
-            <td class="text-end text-nowrap">
-              <button class="btn btn-sm btn-outline-secondary" data-act="assign" data-id="${t.id}">${t.assignee ? "Reassign" : "Assign"}</button>
-              ${t.status === "Pending" ? `<button class="btn btn-sm btn-outline-primary" data-act="In progress" data-id="${t.id}">Start work</button>` : ""}
-              <button class="btn btn-sm btn-success" data-act="Fixed" data-id="${t.id}">Mark as fixed</button>
-              <button class="btn btn-sm btn-outline-danger" data-act="delete" data-id="${t.id}" aria-label="Archive ${t.id}">Archive</button>
+            <td class="small">${t.assignee ? esc(t.assignee) : '<span class="text-secondary">Unassigned</span>'}${repairChip(t)}</td>
+            <td class="text-end">
+              <div class="row-actions">
+                <button class="btn btn-sm btn-outline-secondary" data-act="assign" data-id="${t.id}">${t.assignee ? "Reassign" : "Assign"}</button>
+                <button class="btn btn-sm btn-outline-secondary" data-act="schedule" data-id="${t.id}">${t.repairDate ? "Reschedule" : "Schedule"}</button>
+                ${t.status === "Pending" ? `<button class="btn btn-sm btn-outline-primary" data-act="In progress" data-id="${t.id}">Start work</button>` : ""}
+                <button class="btn btn-sm btn-success${t.status === "Pending" ? "" : " span-2"}" data-act="Fixed" data-id="${t.id}">Mark as fixed</button>
+                <button class="btn btn-sm btn-outline-danger span-2" data-act="delete" data-id="${t.id}" aria-label="Archive ${t.id}">Archive</button>
+              </div>
             </td>
           </tr>`;
         }).join("")
@@ -1991,6 +2003,7 @@ function initAdmin() {
             return;
         }
         if (act === "assign") { openAssign(id); return; }
+        if (act === "schedule") { openSchedule(id); return; }
         if (act === "delete") {
             const targetTicket = Store.all().find(x => x.id === id);
             openConfirmDelete({
@@ -2067,6 +2080,31 @@ function renderChips() {
         const label = String(n ?? "");
         return `<span class="badge text-bg-light border fw-normal"><button type="button" class="btn btn-link p-0 text-decoration-none text-dark" data-pick="${esc(label)}">${esc(label)}</button> <button type="button" class="btn btn-link p-0 text-danger text-decoration-none" data-del="${esc(label)}" aria-label="Remove ${esc(label)}">&times;</button></span>`;
     }).join("") || '<span class="text-secondary small">None yet. Personnel saved on your account appear here.</span>';
+}
+
+/* ---------- Repair scheduling ---------- */
+const fmtTime12 = hhmm => hhmm ? new Date("2000-01-01T" + hhmm).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" }) : "";
+const repairText = t => t && t.repairDate ? fmtD(t.repairDate) + (t.repairTime ? " at " + fmtTime12(t.repairTime) : "") : "";
+function repairChip(t) {
+    if (!t.repairDate) return '<div class="text-secondary mt-1">Repair not scheduled</div>';
+    const open = t.status !== "Fixed";
+    const flag = !open ? "" : t.repairDate < today() ? ' <span class="badge text-bg-danger">Overdue</span>'
+        : t.repairDate === today() ? ' <span class="badge text-bg-warning">Today</span>' : "";
+    return `<div class="mt-1 fw-semibold">Repair: ${esc(repairText(t))}${flag}</div>${t.repairNote ? `<div class="text-secondary">${esc(t.repairNote)}</div>` : ""}`;
+}
+function openSchedule(id) {
+    const t = Tickets.all().find(x => x.id === id);
+    if (!t || !$("sId")) return;
+    $("sId").value = t.id;
+    $("sTitle").textContent = `${t.id} - ${String(t.title || t.article || recordLabelOf(t))}`;
+    $("sDate").min = today();
+    $("sDate").value = t.repairDate || "";
+    $("sTime").value = t.repairTime || "";
+    $("sNote").value = t.repairNote || "";
+    $("sClear").classList.toggle("d-none", !t.repairDate);
+    $("scheduleModalT").textContent = t.repairDate ? "Reschedule repair" : "Schedule repair";
+    const modalEl = $("scheduleModal");
+    if (modalEl && window.bootstrap?.Modal) bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
 function openAssign(id) {
@@ -2348,7 +2386,7 @@ function initAdminExtras() {
 
     csvBtn("tabTickets", () => downloadCSV(
         "tickets",
-        ["Ticket", "Damage", "Building", "Room / spot", "Type", "Urgency", "Status", "Reported by", "Role", "ID no.", "Assigned to", "Related asset", "Reported", "Fixed", "Archived", "Details"],
+        ["Ticket", "Damage", "Building", "Room / spot", "Type", "Urgency", "Status", "Reported by", "Role", "ID no.", "Assigned to", "Repair schedule", "Related asset", "Reported", "Fixed", "Archived", "Details"],
         Tickets.all().map(t => [
             t.id,
             t.title || t.article || recordLabelOf(t),
@@ -2361,6 +2399,7 @@ function initAdminExtras() {
             t.role || "",
             t.idNo || t.studentNo || "",
             t.assignee || "",
+            repairText(t),
             t.assetId || t.affectedAssetId || "",
             fmtT(t.createdAt),
             t.fixedAt ? fmtT(t.fixedAt) : "",
@@ -2463,6 +2502,30 @@ function initAdminExtras() {
             toast(`${id} assigned to ${name}`);
             refreshTickets();
             renderPersonnel();
+        });
+    }
+
+    if ($("scheduleForm")) {
+        $("scheduleForm").addEventListener("submit", e => {
+            e.preventDefault();
+            const id = $("sId").value, date = $("sDate").value, time = $("sTime").value, note = $("sNote").value.trim();
+            const t = Tickets.all().find(x => x.id === id);
+            if (!t || !date) return;
+            if (date < today()) { toast("Pick today or a later date"); return; }
+            const next = { repairDate: date, repairTime: time, repairNote: note };
+            Tickets.patch(id, next, `${t.repairDate ? "Repair rescheduled to " : "Repair scheduled for "}${repairText(next)}${note ? " - " + note : ""}`);
+            const m = modal("#scheduleModal"); if (m) m.hide();
+            toast(`${id} repair set for ${repairText(next)}`);
+            refreshTickets();
+        });
+    }
+    if ($("sClear")) {
+        $("sClear").addEventListener("click", () => {
+            const id = $("sId").value;
+            Tickets.patch(id, { repairDate: "", repairTime: "", repairNote: "" }, "Repair schedule cleared");
+            const m = modal("#scheduleModal"); if (m) m.hide();
+            toast(`${id} schedule cleared`);
+            refreshTickets();
         });
     }
 
